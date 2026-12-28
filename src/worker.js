@@ -50,13 +50,13 @@ async function api(req,env,url){
     if(M==='POST'){if(!['active','blocked'].includes(body.status))throw new E(400,'פעולה לא מוכרת.');await q('UPDATE funds SET status=? WHERE id=?',body.status,String(body.id)).run();return json({ok:true});}
     if(M==='DELETE'){const i=String(body.id);await db.batch(['backups','members'].map(t=>q(`DELETE FROM ${t} WHERE fund=?`,i)).concat(q('DELETE FROM funds WHERE id=?',i)));return json({ok:true});}}
   if(P[0]==='fund'&&P[1]){
-    const id=P[1],row=await q('SELECT f.*,m.manager,m.participant,m.amounts,m.names FROM members m JOIN funds f ON f.id=m.fund WHERE m.fund=? AND m.ukey=?',id,u.ukey).first();
+    const id=P[1],row=await q('SELECT f.*,m.manager,m.participant,m.amounts,m.names,m.total FROM members m JOIN funds f ON f.id=m.fund WHERE m.fund=? AND m.ukey=?',id,u.ukey).first();
     if(!row)throw new E(404,'הקופה לא נמצאה.');if(row.status!=='active')throw new E(403,row.status==='pending'?'הקופה ממתינה לאישור המנהל הכללי.':'הקופה חסומה. פנה למנהל הכללי.');
-    const me={email:u.ukey,manager:!!row.manager,participant:row.participant,amounts:!!row.amounts,names:!!row.names},pub=(d,v)=>json({data:view(d,me),version:v,me:{...me,email:u.email}});
+    const me={email:u.ukey,manager:!!row.manager,participant:row.participant,amounts:!!row.amounts,names:!!row.names,total:!!(row.manager||row.amounts||row.total)},pub=(d,v)=>json({data:view(d,me),version:v,me:{...me,email:u.email}});
     const boss=()=>{if(!me.manager)throw new E(403,'רק מנהל המשפחה יכול לעשות את זה.');};
     const save=(d,v)=>q('UPDATE funds SET data=?,name=?,version=version+1,updated=? WHERE id=? AND version=?',JSON.stringify(d),d.fundName||row.name,Date.now(),id,v);
     const keep=async()=>{const l=await q('SELECT MAX(ts) t FROM backups WHERE fund=?',id).first();if(!l.t||Date.now()-l.t>6e5)await db.batch([q('INSERT OR IGNORE INTO backups VALUES(?,?,?)',id,Date.now(),row.data),q('DELETE FROM backups WHERE fund=? AND ts NOT IN(SELECT ts FROM backups WHERE fund=? ORDER BY ts DESC LIMIT 40)',id,id)]);};
-    if(!P[2]&&M==='GET'){const same=url.searchParams.get('v');const sig=`${row.version}.${+me.manager}${+me.amounts}${+me.names}.${me.participant||''}`;if(same===sig)return json({same:true});const r=await pub(clean(JSON.parse(row.data)),row.version).json();return json({...r,sig});}
+    if(!P[2]&&M==='GET'){const same=url.searchParams.get('v');const sig=`${row.version}.${+me.manager}${+me.amounts}${+me.names}${+me.total}.${me.participant||''}`;if(same===sig)return json({same:true});const r=await pub(clean(JSON.parse(row.data)),row.version).json();return json({...r,sig});}
     if(!P[2]&&M==='PUT'){boss();if(row.version!==body.version)return json({error:'conflict',data:clean(JSON.parse(row.data)),version:row.version},409);const d=clean(body.data);await keep();const r=await save(d,row.version).run();if(!r.meta.changes){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();return json({error:'conflict',data:clean(JSON.parse(f.data)),version:f.version},409);}return json({ok:true,version:row.version+1});}
     if(P[2]==='mine'&&M==='POST'){
       await keep();for(let i=0;i<6;i++){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();let d=clean(JSON.parse(f.data));
@@ -65,13 +65,13 @@ async function api(req,env,url){
         if((await save(d,f.version).run()).meta.changes)return pub(d,f.version+1);}
       throw new E(503,'יש עומס, נסה שוב.');}
     if(P[2]==='members'){boss();
-      const list=async()=>json({members:(await q("SELECT m.email,m.manager,m.participant,m.amounts,m.names,m.mail,u.seen,u.name FROM members m LEFT JOIN users u ON u.ukey=m.ukey WHERE m.fund=? ORDER BY m.manager DESC,m.email",id).all()).results});
+      const list=async()=>json({members:(await q("SELECT m.email,m.manager,m.participant,m.amounts,m.names,m.mail,m.total,u.seen,u.name FROM members m LEFT JOIN users u ON u.ukey=m.ukey WHERE m.fund=? ORDER BY m.manager DESC,m.email",id).all()).results});
       if(M==='GET')return list();
       const k=ukey(body.email);if(!k)throw new E(400,'כתובת המייל לא תקינה.');
       const cur=await q('SELECT * FROM members WHERE fund=? AND ukey=?',id,k).first();
       const last=async()=>{if(cur?.manager&&(await q('SELECT COUNT(*) n FROM members WHERE fund=? AND manager=1',id).first()).n<2)throw new E(400,'חייב להישאר לפחות מנהל אחד בקופה.');};
       if(M==='PUT'){const ps=clean(JSON.parse(row.data)).participants;const pid=ps.some(p=>p.id===body.participant)?body.participant:null,mg=body.manager?1:0,am=body.amounts?1:0;if(!mg)await last();if(!cur&&(await q('SELECT COUNT(*) n FROM members WHERE fund=?',id).first()).n>=150)throw new E(400,'יש יותר מדי משתמשים.');
-        await q('INSERT INTO members(fund,ukey,email,manager,participant,amounts,names,mail) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(fund,ukey) DO UPDATE SET manager=excluded.manager,participant=excluded.participant,amounts=excluded.amounts,names=excluded.names,mail=excluded.mail',id,k,String(body.email).trim().toLowerCase(),mg,pid,am,am&&body.names?1:0,'mail'in body?(body.mail?1:0):cur?.mail??1).run();return list();}
+        await q('INSERT INTO members(fund,ukey,email,manager,participant,amounts,names,mail,total) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(fund,ukey) DO UPDATE SET manager=excluded.manager,participant=excluded.participant,amounts=excluded.amounts,names=excluded.names,mail=excluded.mail,total=excluded.total',id,k,String(body.email).trim().toLowerCase(),mg,pid,am,am&&body.names?1:0,'mail'in body?(body.mail?1:0):cur?.mail??1,mg||am?1:'total'in body?(body.total?1:0):cur?.total??1).run();return list();}
       if(M==='DELETE'){await last();await q('DELETE FROM members WHERE fund=? AND ukey=?',id,k).run();return list();}}
     if(P[2]==='backups'&&M==='GET'){boss();if(P[3]){const b=await q('SELECT data FROM backups WHERE fund=? AND ts=?',id,+P[3]).first();if(!b)throw new E(404,'הגיבוי לא נמצא.');return json({data:clean(JSON.parse(b.data))});}return json({backups:(await q('SELECT ts FROM backups WHERE fund=? ORDER BY ts DESC',id).all()).results});}
   }

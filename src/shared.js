@@ -20,11 +20,14 @@ export function clean(s){s=s&&typeof s==='object'?s:{};const w=s.wedding||{},par
     archive:arr(s.archive,50).map(a=>{const d=a.detail&&typeof a.detail==='object'?a.detail:null,dp=d?people(d.participants):[];return{id:okId(a.id)?String(a.id):'a'+num(a.ts),name:txt(a.name),date:date(a.date),collected:num(a.collected),months:num(a.months),participants:num(a.participants),archivedAt:txt(a.archivedAt,20),...(d?{detail:{participants:dp,history:months(d.history,dp)}}:{})};}),
     changelog:arr(s.changelog,80).map(c=>({id:okId(c.id)?String(c.id):'c'+num(c.ts,1e15),ts:num(c.ts,1e15),msg:txt(c.msg,240),date:txt(c.date,40)}))};}
 const hash=s=>{let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619);}return h>>>0;};
-// me: {email, manager, participant, amounts, names}
+// me: {email, manager, participant, amounts, names, total}
 export function view(state,me){
   if(me.manager)return state;
   const s=structuredClone(state),mine=s.participants.find(p=>p.id===me.participant)||null;
   if(me.amounts&&me.names)return s;
+  if(me.total===false&&!me.amounts){ // רק הסכום שלו: שום נתון משותף לא יוצא מהשרת
+    const now=curLabel(),v=h=>mine&&h.vals[mine.id]||0;s.history=s.history.filter(h=>v(h)||h.label===now&&h.locked).map(h=>({...h,note:'',vals:mine?{[mine.id]:v(h)}:{}}));
+    return{...s,participants:mine?[mine]:[],goal:mine?.target||0,wedding:{...s.wedding,target:0},changelog:[],archive:[]};}
   s.changelog=[];s.archive=s.archive.map(({detail,...a})=>me.amounts?a:{...a,participants:0});s.history.forEach(h=>h.note='');
   const others=s.participants.filter(p=>p!==mine);let groups;
   if(me.amounts){groups=others.map(p=>({p,k:hash(me.email+'|'+p.id)})).sort((a,b)=>a.k-b.k||(a.p.id<b.p.id?-1:1)).map(({p},i)=>({ids:[p.id],id:'x'+(i+1),name:'משתתף '+(i+1),target:p.target}));}

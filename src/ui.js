@@ -40,6 +40,7 @@ function rawName(p){const f=[p.husbandName,p.wifeName].filter(Boolean).join(' ו
 const nameOf=p=>anon&&p.id!=='rest'?'משתתף '+(state.participants.findIndex(x=>x.id===p.id)+1):rawName(p);
 function shortName(p){if(anon||p.id==='rest'||!p.familyName)return nameOf(p);return state.participants.filter(x=>x.familyName===p.familyName).length<2?p.familyName:p.husbandName||rawName(p);}
 const buildCompositeName=nameOf;
+const solo=()=>!!fund?.me&&!fund.me.manager&&fund.me.total===false;
 const mineP=()=>state.participants.find(p=>p.id===fund?.me?.participant);
 const totalOf=(p,h=state.history)=>h.reduce((a,x)=>a+(x.vals[p.id]||0),0);
 const isSplit=()=>!state.participants.some(p=>p.id==='rest');
@@ -52,13 +53,13 @@ function forecast(){const rem=state.goal-fundTotal(),r=last3(),avg=r.length?r.re
 // ═══ בית ═══
 function pHome(){const c=curLabel(),g=fundTotal(),p=pct(),h=state.history.find(x=>x.label===c),rem=state.goal-g,ev=eventName();
   const paid=state.participants.filter(x=>h?.vals[x.id]>0),not=state.participants.filter(x=>!(h?.vals[x.id]>0)),split=isSplit()&&state.participants.length>1;
-  const line=rem<=0?'הגעתם ליעד. מזל טוב!':ev?`עוד ${nis(rem)} ו${ev} מכוסה`:`עוד ${nis(rem)} עד היעד`;
+  const alone=solo(),line=alone?(!state.goal?'':rem<=0?'הגעתם ליעד שלכם!':`עוד ${nis(rem)} עד היעד שלכם`):rem<=0?'הגעתם ליעד. מזל טוב!':ev?`עוד ${nis(rem)} ו${ev} מכוסה`:`עוד ${nis(rem)} עד היעד`;
   const link=x=>boss()?`<button class="link add" onclick="go('month','${c}')">הוספה</button>`:'<span class="mu">עוד לא</span>';
   const late=boss()&&not.length&&split&&new Date().getDate()>=state.reminderDay;
   return `<div class="home"><section class="blue"><div class="row">${logo(1)}<button class="link ic ph" onclick="go('settings')">${I('settings')}הגדרות</button></div>
-   <p class="cap">${g?'כבר יש לכם':'מתחילים לחסוך'}</p><h1 class="sum">${nis(g)}</h1>
-   <div class="hup" role="img" aria-label="${p} אחוז מהיעד"><canvas id="wvH" data-p="${Math.min(100,p)}"></canvas></div>
-   <div class="end"><p>${line}</p><p>${p}% מתוך ${nis(state.goal)}</p></div></section>
+   <p class="cap">${!g?'מתחילים לחסוך':alone?'הפקדתם עד היום':'כבר יש לכם'}</p><h1 class="sum">${nis(g)}</h1>
+   <div class="hup" role="img" aria-label="${state.goal?p+' אחוז מהיעד':'חופה'}"><canvas id="wvH" data-p="${state.goal?Math.min(100,p):g?100:0}"></canvas></div>
+   <div class="end"><p>${line}</p>${alone&&!state.goal?'':`<p>${p}% מתוך ${nis(state.goal)}</p>`}</div></section>
   <main class="homeb">${navHtml()}<div class="ask">${askBox(c,h)}</div>
    ${split?`<div class="who ph">${paid.length?`<p><b>כבר הפקידו:</b> ${paid.map(shortName).join(', ')}</p>`:''}${not.length?`<p class="mu">עוד לא: ${not.map(shortName).join(', ')}</p>`:''}</div>
    <section class="sec pc"><h2>${mon(c)} עד עכשיו: ${nis(h?rowSum(h):0)}</h2><div class="lines">${[...paid,...not].map(x=>`<div><span>${nameOf(x)}</span>${h?.vals[x.id]>0?`<b>${nis(h.vals[x.id])}</b>`:link(x)}</div>`).join('')}</div>${boss()?`<button class="link" onclick="go('month','${c}')">רישום לכל המשפחה</button>`:''}</section>`:''}
@@ -66,7 +67,7 @@ function pHome(){const c=curLabel(),g=fundTotal(),p=pct(),h=state.history.find(x
    <div class="goes">${boss()?`<button class="go" onclick="go('month','${c}')"><span>${I('pencil')}רישום לכל המשפחה</span>${CHEV}</button>`:''}<button class="go" onclick="go('months')"><span>${I('calendar-days')}כל החודשים</span>${CHEV}</button><button class="go" onclick="go('stats')"><span>${I('chart-no-axes-column')}איך אנחנו מתקדמים</span>${CHEV}</button></div></main></div>`;}
 let editMine=false;
 function askBox(c,h){const p=mineP();
-  if(!state.participants.length)return boss()?`<h2>עוד אין משתתפים בקופה</h2><button class="btn" style="margin-top:16px" onclick="go('people')">הוספת משתתפים</button>`:'<h2>הקופה עוד בהקמה</h2>';
+  if(!state.participants.length)return boss()?`<h2>עוד אין משתתפים בקופה</h2><button class="btn" style="margin-top:16px" onclick="go('people')">הוספת משתתפים</button>`:solo()?'<h2>עוד לא שויכת למשתתף</h2><p class="mu" style="margin-top:6px">בקש ממנהל המשפחה לשייך אותך, ואז תוכל לעדכן הפקדות.</p>':'<h2>הקופה עוד בהקמה</h2>';
   if(!p)return boss()?`<h2>איזה משתתף אתה?</h2><p class="mu" style="margin:6px 0 14px">אחרי שתבחר, תוכל לעדכן מכאן את ההפקדה שלך.</p><select id="whoami" class="in" aria-label="המשתתף שלי" onchange="setMe(this.value)"><option value="">בחירה</option>${state.participants.map(x=>`<option value="${x.id}">${rawName(x)}</option>`).join('')}</select>`:'<h2>עוד לא שויכת למשתתף</h2><p class="mu" style="margin-top:6px">בקש ממנהל המשפחה לשייך אותך, ואז תוכל לעדכן הפקדות.</p>';
   const v=h?.vals[p.id]||0,prev=state.history.filter(x=>x.label!==c&&monthKey(x.label)<monthKey(c)&&x.vals[p.id]>0).pop(),sug=v||p.fixedMonthly||prev?.vals[p.id]||'';
   if(h?.locked||p.locked)return `<h2>${v?`ב${mon(c)} הפקדתם ${nis(v)}`:`כמה הפקדתם ב${mon(c)}?`}</h2><p class="mu" style="margin-top:6px">${h?.locked?'החודש הזה נעול':'העדכון שלך נעול'}. לשינוי פונים למנהל המשפחה.</p>`;
@@ -111,19 +112,19 @@ function moveMonth(a,b){change(`${full(a)} הועבר אל ${full(b)}`,()=>{stat
 // ═══ התקדמות ═══
 function pStats(){const f=forecast(),g=fundTotal(),H=state.history,w=f.when?.toLocaleDateString('he-IL',{month:'long',year:'numeric'}),m=n=>n===1?'חודש':n===2?'חודשיים':n+' חודשים',ev=eventName()||'התאריך שקבעתם';
   if(!H.length)return '<p class="mu">כאן תופיע התחזית אחרי ההפקדה הראשונה.</p>';
-  const say=!f.rem?'הגעתם ליעד. מזל טוב!':!f.avg?'אין מספיק הפקדות כדי לחשב תחזית.':`בקצב של ${nis(f.avg)} בחודש תגיעו ליעד ב${w}${f.diff===undefined?'':f.diff>0?`, ${m(f.diff)} לפני ${ev}`:f.diff===0?', בדיוק בזמן':`. זה ${m(-f.diff)} אחרי ${ev}`}.`;
+  const alone=solo(),say=alone&&!state.goal?`הפקדתם עד היום ${nis(g)}.`:!f.rem?'הגעתם ליעד. מזל טוב!':!f.avg?'אין מספיק הפקדות כדי לחשב תחזית.':`בקצב של ${nis(f.avg)} בחודש תגיעו ליעד ב${w}${f.diff===undefined?'':f.diff>0?`, ${m(f.diff)} לפני ${ev}`:f.diff===0?', בדיוק בזמן':`. זה ${m(-f.diff)} אחרי ${ev}`}.`;
   const best=H.reduce((a,h)=>rowSum(h)>rowSum(a)?h:a),L=H.slice(-12),mx=Math.max(1,...L.map(rowSum));
   const c=curLabel(),y=+c.slice(-2),k=monthKey(c)%12,S=yy=>H.filter(h=>{const q=monthKey(h.label);return Math.floor(q/12)===yy&&q%12<=k}).reduce((a,h)=>a+rowSum(h),0),a=S(y),b=S(y-1);
   const extra=f.need>f.avg&&f.avg?Math.ceil((f.need-f.avg)/(state.participants.length||1)):0;
-  return `<p class="lead">${say}</p>${extra&&isSplit()?`<p style="margin-top:8px">כדי להגיע בזמן צריך עוד ${nis(extra)} בחודש מכל משתתף.</p>`:''}
-  <div class="lines" style="margin-top:20px"><div><span>נשאר עד היעד</span><b>${nis(f.rem)}</b></div>${f.need?`<div><span>צריך בכל חודש כדי להגיע בזמן</span><b>${nis(f.need)}</b></div>`:''}<div><span>ממוצע שלושת החודשים האחרונים</span><b>${nis(f.avg)}</b></div><div><span>החודש החזק ביותר, ${full(best.label)}</span><b>${nis(rowSum(best))}</b></div>${a&&b?`<div><span>השנה עד עכשיו, לעומת ${nis(b)} אשתקד</span><b>${nis(a)}</b></div>`:''}</div>
+  return `<p class="lead">${say}</p>${extra&&isSplit()&&!alone?`<p style="margin-top:8px">כדי להגיע בזמן צריך עוד ${nis(extra)} בחודש מכל משתתף.</p>`:''}
+  <div class="lines" style="margin-top:20px">${alone&&!state.goal?'':`<div><span>נשאר עד היעד${alone?' שלכם':''}</span><b>${nis(f.rem)}</b></div>`}${f.need?`<div><span>צריך בכל חודש כדי להגיע בזמן</span><b>${nis(f.need)}</b></div>`:''}<div><span>ממוצע שלושת החודשים האחרונים</span><b>${nis(f.avg)}</b></div><div><span>החודש החזק ביותר, ${full(best.label)}</span><b>${nis(rowSum(best))}</b></div>${a&&b?`<div><span>השנה עד עכשיו, לעומת ${nis(b)} אשתקד</span><b>${nis(a)}</b></div>`:''}</div>
   <section class="sec"><h2>${L.length>1?L.length+' החודשים האחרונים':'החודש הראשון'}</h2><div class="bars" role="img" aria-label="${L.map(h=>full(h.label)+': '+nis(rowSum(h))).join(', ')}">${L.map(h=>`<div class="${h.label===c?'cur':''}"><i style="height:${rowSum(h)/mx*82}%"></i><span>${mon(h.label).slice(0,3)}</span></div>`).join('')}</div></section>
-  <section class="sec"><h2>היעד של כל אחד</h2>${state.participants.map(p=>{const t=totalOf(p),q=p.target?Math.round(t/p.target*100):0;return `<div style="margin-top:18px"><div class="row"><span>${nameOf(p)}</span><b>${nis(t)}</b></div>${p.target?`<div class="bar" style="height:8px;margin:8px 0 6px"><i style="width:${Math.min(100,q)}%"></i></div><p class="mu sm">${q}% מתוך ${nis(p.target)}</p>`:`<p class="mu sm">${g?Math.round(t/g*100):0}% מהקופה</p>`}</div>`}).join('')}</section>
+  <section class="sec"><h2>${alone?'סך הכול שלכם':'היעד של כל אחד'}</h2>${state.participants.map(p=>{const t=totalOf(p),q=p.target?Math.round(t/p.target*100):0;return `<div style="margin-top:18px"><div class="row"><span>${nameOf(p)}</span><b>${nis(t)}</b></div>${p.target?`<div class="bar" style="height:8px;margin:8px 0 6px"><i style="width:${Math.min(100,q)}%"></i></div><p class="mu sm">${q}% מתוך ${nis(p.target)}</p>`:alone?'':`<p class="mu sm">${g?Math.round(t/g*100):0}% מהקופה</p>`}</div>`}).join('')}</section>
   <button class="go" style="margin-top:36px" onclick="go('sim')"><span>${I('calculator')}מה יקרה אם נפקיד יותר?</span>${CHEV}</button>`;}
 function pSim(){const f=forecast(),r=last3();return `<p class="mu">משחקים עם המספרים. שום דבר לא נשמר עד שבוחרים.</p><div class="lines" style="margin-top:8px" oninput="runSim()">${state.participants.map((p,i)=>`<label style="min-height:72px"><span>${nameOf(p)}, בחודש</span><span class="money" style="width:140px;flex:none"><input class="simv" id="sim${i}" type="number" inputmode="numeric" min="0" value="${Math.round(r.length?totalOf(p,r)/r.length:p.fixedMonthly)}"><span>₪</span></span></label>`).join('')}
   <label style="min-height:72px"><span>זוגות נוספים, יחד בחודש</span><span class="money" style="width:140px;flex:none"><input class="simv" id="simx" type="number" inputmode="numeric" min="0" placeholder="0"><span>₪</span></span></label><label style="min-height:72px"><span>סכום חד פעמי</span><span class="money" style="width:140px;flex:none"><input id="simOne" type="number" inputmode="numeric" min="0" placeholder="0"><span>₪</span></span></label><label style="min-height:72px"><span>כמה חודשים</span><span class="money" style="width:140px;flex:none"><input id="simM" type="number" inputmode="numeric" min="1" max="240" value="${f.left||24}"></span></label></div><div id="simOut" style="margin-top:24px"></div>`;}
 function simSum(){let m=0;document.querySelectorAll('.simv').forEach(e=>m+=+e.value||0);const n=Math.min(240,+$('simM').value||0);return{m,n,add:Math.round(m*n+(+$('simOne').value||0))};}
-function runSim(){if(!$('simOut'))return;const{m,n,add}=simSum(),t=fundTotal()+add,left=state.goal-t;$('simOut').innerHTML=`<p class="lead">עם ${nis(m)} בחודש, בעוד ${n} חודשים יהיו ${nis(t)}.</p><p style="margin-top:6px">${left>0?`יחסרו ${nis(left)} עד היעד.`:`זה מכסה את היעד${left?` ועוד ${nis(-left)}`:''}.`}</p>${boss()?`<button class="btn soft" style="margin-top:18px" onclick="simGoal(${t})">לקבוע ${nis(t)} כיעד החדש</button>`:''}`;}
+function runSim(){if(!$('simOut'))return;const{m,n,add}=simSum(),t=fundTotal()+add,left=state.goal-t;$('simOut').innerHTML=`<p class="lead">עם ${nis(m)} בחודש, בעוד ${n} חודשים יהיו ${nis(t)}.</p>${state.goal?`<p style="margin-top:6px">${left>0?`יחסרו ${nis(left)} עד היעד.`:`זה מכסה את היעד${left?` ועוד ${nis(-left)}`:''}.`}</p>`:''}${boss()?`<button class="btn soft" style="margin-top:18px" onclick="simGoal(${t})">לקבוע ${nis(t)} כיעד החדש</button>`:''}`;}
 async function simGoal(t){if(!await ask('לעדכן את היעד?',`היעד יהיה ${nis(t)} במקום ${nis(state.goal)}.`,'עדכון'))return;change('יעד לפי חישוב: '+nis(t),()=>{state.goal=t;},false);go('stats');}
 
 // ═══ הגדרות ═══
@@ -154,8 +155,11 @@ function pWhere(){return fld('אצל מי הכסף נמצא?',txi('wLoc',state.s
 
 // ═══ משתמשים ═══
 let users=null,openU='';
-const LEVEL={own:'הסכום שלהם והסכום הכולל',anon:'גם כמה כל אחד הפקיד, בלי שמות',names:'גם כמה כל אחד הפקיד, עם שמות',boss:'מנהל: רואה ומשנה הכול'},levelOf=u=>u.manager?'boss':!u.amounts?'own':u.names?'names':'anon';
-const HINT={own:'לא רואים מי הפקיד, כמה זוגות הפקידו, או אם מישהו לא הפקיד.',anon:'רואים כמה זוגות הפקידו וכמה לא, אבל לא מי.',names:'רואים מי הפקיד ומי לא.'};
+const LEVEL={solo:'רק הסכום שלהם',own:'הסכום שלהם והסכום הכללי',anon:'גם כמה הפקיד כל אחד, בלי שמות',names:'גם כמה הפקיד כל אחד, עם שמות',boss:'מנהל: רואה ומשנה הכול'},seesTotal=u=>!!(u.manager||u.amounts)||u.total!==0&&u.total!==false,levelOf=u=>u.manager?'boss':u.amounts?(u.names?'names':'anon'):seesTotal(u)?'own':'solo';
+const HINT={solo:'כך הם לא יודעים כמה נצבר בקופה.',own:'כך הם לא יודעים מי הפקיד וכמה זוגות הפקידו.',anon:'כך הם רואים כמה הפקיד כל אחד, אבל לא מי.',names:'כך הם רואים מי הפקיד, כמה, ומי לא.'};
+// סימוני וי. כל סימון תלוי בקודם, ולכן אי אפשר להגיע לצירוף שסותר את עצמו
+const sees=(p,u)=>{const v=levelOf(u),t=v!=='solo',a=v==='anon'||v==='names',row=(k,title,sub,on,off,cls='')=>`<label class="chk see ${cls}"><input type="checkbox" id="see-${k}-${p.id}" ${on?'checked':''} ${off?'disabled':''} onchange="setSee('${p.id}','${k}',this.checked)"><span><b>${title}</b><span class="mu sm">${sub}</span></span></label>`;
+  return `<fieldset class="sees"><legend class="mu">מה הם רואים באתר?</legend>${row('own','הסכום שלהם','תמיד מוצג',1,1)}${row('total','הסכום הכללי',a?'מסומן לבד, כי אפשר לחבר את הסכומים':'כמה נצבר מכולם יחד',t,a)}${row('amounts','כמה הפקיד כל אחד','מגלה גם כמה זוגות הפקידו וכמה לא',a,0)}${row('names','השמות','מי הפקיד כל סכום',v==='names',!a,'sub')}</fieldset><p class="mu sm">${HINT[v]}</p>`;};
 const getsMail=u=>u.mail!==0&&u.mail!==false,ofP=id=>users.filter(u=>u.participant===id),known=u=>state.participants.some(p=>p.id===u.participant);
 function pUsers(){return '<div id="ub"><p class="mu">טוען…</p></div>';}
 async function loadUsers(){try{users=(await api('GET',`fund/${fund.id}/members`)).members;drawUsers();}catch(e){fail(e);}}
@@ -167,21 +171,22 @@ const mailRow=u=>{const i=users.indexOf(u);return `<div class="em"><div class="r
 function drawUsers(){if(!$('ub'))return;const card=(id,title,sub,body)=>`<details class="per" data-u="${A(id)}" ${openU===id?'open':''} ontoggle="if(this.open)openU=this.dataset.u;else if(openU===this.dataset.u)openU=''"><summary><span><b>${title}</b>${sub.map(x=>`<span class="mu sm">${x}</span>`).join('')}</span>${DOWN}</summary><div>${body}</div></details>`;
   const pair=state.participants.map(p=>{const L=ofP(p.id),m=L.filter(u=>!u.manager),v=m[0];return card(p.id,rawName(p),[L.length?L.map(u=>`<bdi>${txt(u.email)}</bdi>`).join(', '):'עוד אין כתובת מייל'],`${L.map(mailRow).join('')}
    <form class="row addm" onsubmit="addMail(event,'${p.id}')"><input required dir="ltr" class="in" inputmode="email" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="name@gmail.com" aria-label="כתובת מייל נוספת ל${A(rawName(p))}"><button class="btn soft">${L.length?'עוד כתובת':'הוספה'}</button></form>
-   ${v?fld('מה הם רואים באתר?',`<select id="ul-${p.id}" class="in" onchange="setLevel('${p.id}',this.value)">${Object.entries(LEVEL).filter(([k])=>k!=='boss').map(([k,t])=>`<option value="${k}" ${levelOf(v)===k?'selected':''}>${t}</option>`).join('')}</select>`)+`<p class="mu sm" style="margin-top:8px">${HINT[levelOf(v)]}</p><button class="link ic" onclick="previewAs(${users.indexOf(v)})">${I('eye')}לראות את האתר כמוהם</button>`:''}`);}).join('');
+   ${v?sees(p,v)+`<button class="link ic" onclick="previewAs(${users.indexOf(v)})">${I('eye')}לראות את האתר כמוהם</button>`:''}`);}).join('');
   const lone=users.map((u,i)=>known(u)?'':card(u.email,`<bdi>${txt(u.email)}</bdi>`,['עוד לא שויכה לאף זוג'],`${fld('של מי הכתובת?',whoSel(i,'בחירה'))}${mailRow(u)}<div class="flx">${u.manager?'':`<button class="link" onclick="setBoss(${i})">להפוך למנהל</button>`}<button class="link bad" onclick="delUser(${i})">הסרת הכתובת</button></div>`)).join('');
   $('ub').innerHTML=`${pair}${lone?`<section class="sec"><h2>כתובות בלי שיוך</h2>${lone}</section>`:''}<section class="sec"><h2>הוספת כמה כתובות יחד</h2><form onsubmit="addMail(event,'')"><textarea id="nu" required dir="ltr" class="in" rows="3" style="margin-top:10px" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="name@gmail.com, name2@gmail.com" aria-label="כתובות מייל"></textarea><button class="btn" style="margin-top:10px">הוספה</button></form><p class="mu sm" style="margin-top:10px">אפשר להדביק כאן רשימה, ואחר כך לבחור של מי כל כתובת.</p>${users.some(u=>!u.seen)?`<button class="link ic" onclick="go('mail','invite')">${I('mail')}שליחת הזמנה למי שעוד לא נכנס</button>`:''}</section>`;}
 async function putUsers(L,msg='נשמר'){try{if(!eq(clean(state),base)){clearTimeout(saveT);await push();}for(const u of L)users=(await api('PUT',`fund/${fund.id}/members`,u)).members;showToast(msg);}catch(e){fail(e);}drawUsers();}
 const setUser=(i,o)=>putUsers([{...users[i],...o}]);
-const lvl=v=>({amounts:v!=='own',names:v==='names'}),like=pid=>{const u=pid&&ofP(pid).find(x=>!x.manager);return u?{amounts:!!u.amounts,names:!!u.names}:lvl('own');};
+const lvl=v=>({total:v!=='solo',amounts:v==='anon'||v==='names',names:v==='names'}),like=pid=>{const u=pid&&ofP(pid).find(x=>!x.manager);return u?lvl(levelOf(u)):lvl('own');};
 async function addMail(ev,pid){ev.preventDefault();const el=ev.target.querySelector('.in'),all=[...new Set(el.value.toLowerCase().split(/[\s,;<>()"]+/).filter(x=>x.includes('@')))],bad=all.filter(x=>!/^[^\s@]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(x));if(!all.length||bad.length){showToast(bad.length?'הכתובת לא תקינה: '+bad[0]:'צריך לכתוב כתובת מייל');return;}
   const L=all.map(email=>({email,old:users.find(u=>u.email===email)})).filter(x=>!x.old||pid&&x.old.participant!==pid);if(!L.length){showToast('הכתובת כבר ברשימה');return;}
   const mv=L.filter(x=>x.old&&known(x.old));if(mv.length&&!await ask('להעביר את הכתובת?',`${mv[0].email} שייכת עכשיו ל${rawName(state.participants.find(p=>p.id===mv[0].old.participant))}.`,'העברה'))return;
   await putUsers(L.map(({email,old})=>old?{...old,participant:pid,...(old.manager?{}:like(pid))}:{email,manager:false,participant:pid||null,mail:true,...like(pid)}),L.length>1?`נוספו ${L.length} כתובות`:'הכתובת נוספה');}
 function linkUser(i,pid){const u=users[i];if(pid)openU=pid;putUsers([{...u,participant:pid||null,...(u.manager||!pid?{}:like(pid))}],pid?'הכתובת אוחדה עם '+rawName(state.participants.find(p=>p.id===pid)):'נשמר');}
 async function setBoss(i){const u=users[i];if(!u.manager&&!await ask('להפוך למנהל?',u.email+'\nהוא יוכל לראות ולשנות הכול, וגם להוסיף ולהסיר משתמשים.','כן, מנהל'))return;setUser(i,u.manager?{manager:false,...like(u.participant)}:{manager:true,amounts:true,names:true});}
+const setSee=(pid,k,on)=>setLevel(pid,k==='total'?(on?'own':'solo'):k==='amounts'?(on?'anon':'own'):on?'names':'anon');
 const setLevel=(pid,v)=>putUsers(ofP(pid).filter(u=>!u.manager).map(u=>({...u,...lvl(v)})));
 async function delUser(i){if(!await ask('להסיר את הכתובת?',users[i].email+'\nאי אפשר יהיה להיכנס איתה לקופה. ההפקדות נשארות.','הסרה',true))return;try{users=(await api('DELETE',`fund/${fund.id}/members`,{email:users[i].email})).members;drawUsers();}catch(e){fail(e);}}
-async function previewAs(i){if(!eq(clean(state),base)){clearTimeout(saveT);await push();}const u=users[i];preview={state,me:fund.me};fund.me={email:u.email,manager:false,participant:u.participant,amounts:!!u.amounts,names:!!u.names};state=view(clean(state),fund.me);currentPerm='member';anon=false;whoF='';$('previewBar').style.display='flex';$('previewName').textContent=u.email;go('home');}
+async function previewAs(i){if(!eq(clean(state),base)){clearTimeout(saveT);await push();}const u=users[i];preview={state,me:fund.me};fund.me={email:u.email,manager:false,participant:u.participant,amounts:!!u.amounts,names:!!u.names,total:seesTotal(u)};state=view(clean(state),fund.me);currentPerm='member';anon=false;whoF='';$('previewBar').style.display='flex';$('previewName').textContent=u.email;go('home');}
 function endPreview(){state=preview.state;fund.me=preview.me;preview=null;currentPerm='admin';$('previewBar').style.display='none';go('users');}
 
 // ═══ מה היה עד היום ═══
@@ -204,7 +209,7 @@ const SUM={total:'כמה נצבר מתוך היעד',left:'כמה נשאר',mont
 let sumOn=null,sumN=6;
 function sumSet(){if(!sumOn){let v={};try{v=JSON.parse(LS.get('sum')||'{}');}catch(e){}sumOn=new Set(Array.isArray(v.on)?v.on.filter(k=>k in SUM&&k!=='people'):['total','left','month']);sumN=[3,6,12,999].includes(v.n)?v.n:6;}return sumOn;}
 function sumRows(mail){const on=sumSet(),H=state.history,l=H.at(-1),g=fundTotal(),f=forecast(),q=H.length,A=q?g/q:0,n=state.participants.length,split=isSplit(),R=[],add=(k,t,v)=>on.has(k)&&!(mail&&k==='people')&&R.push([t,v]);
-  add('total','נצבר',`${nis(g)} מתוך ${nis(state.goal)} (${pct()}%)`);add('left','נשאר',nis(f.rem));if(l)add('month',full(l.label),nis(rowSum(l)));
+  add('total',solo()?'הפקדנו':'נצבר',state.goal?`${nis(g)} מתוך ${nis(state.goal)} (${pct()}%)`:nis(g));if(state.goal)add('left','נשאר',nis(f.rem));if(l)add('month',full(l.label),nis(rowSum(l)));
   if(on.has('last'))H.slice(-sumN).reverse().filter(h=>!(on.has('month')&&h===l)).forEach(h=>add('last',full(h.label),nis(rowSum(h))));
   if(q)add('avg','ממוצע לחודש',nis(A));if(q&&split&&n>1)add('each','ממוצע לזוג בחודש',nis(A/n));if(f.when&&f.rem)add('when','צפי להגעה ליעד',f.when.toLocaleDateString('he-IL',{month:'long',year:'numeric'}));if(state.savingsLocation)add('where','איפה הכסף',state.savingsLocation);
   state.participants.forEach(p=>add('people',nameOf(p),nis(totalOf(p))));return R;}
@@ -219,7 +224,7 @@ const pShare=()=>`<h2>מה להכניס?</h2>${sumPick()}<p id="sumWarn" class="
 
 // ═══ אני, על המיזם, מנהל כללי ═══
 function pMe(){const p=mineP(),g=fundTotal(),t=p?totalOf(p):0,H=p?state.history.filter(h=>h.vals[p.id]>0).reverse():[],I=personalInfo;
-  return `${p?`<p class="lead">${rawName(p)}, הפקדתם עד היום ${nis(t)}.</p><p class="mu">${g?Math.round(t/g*100):0}% מהקופה${p.target?`, ו-${Math.round(t/p.target*100)}% מהיעד שלכם`:''}.</p>`:'<p class="mu">עוד לא שויכת למשתתף בקופה.</p>'}
+  return `${p?`<p class="lead">${rawName(p)}, הפקדתם עד היום ${nis(t)}.</p><p class="mu">${[solo()?'':(g?Math.round(t/g*100):0)+'% מהקופה',p.target?Math.round(t/p.target*100)+'% מהיעד שלכם':''].filter(Boolean).join(', ו-')}</p>`:'<p class="mu">עוד לא שויכת למשתתף בקופה.</p>'}
   <section class="sec"><h2>פרטים</h2><p class="mu sm">רק אתה רואה אותם.</p><div class="per" style="border:0"><div class="in3">${[['husbandName','שם הבעל'],['wifeName','שם האישה'],['familyName','משפחה']].map(([k,l])=>fld(l,txi('me_'+k,I[k],'saveInfo()','maxlength="40"'))).join('')}</div><div class="in2">${[['phone1','טלפון הבעל'],['phone2','טלפון האישה']].map(([k,l])=>fld(l,txi('me_'+k,I[k],'saveInfo()','type="tel" dir="ltr" maxlength="40"'))).join('')}</div>${fld('הערה לעצמי',`<textarea id="me_note" class="in" rows="2" maxlength="500" onchange="saveInfo()">${A(I.note)}</textarea>`)}</div></section>
   ${H.length?`<section class="sec"><h2>ההפקדות שלי</h2><div class="lines">${H.map(h=>`<div><span>${full(h.label)}</span><b>${nis(h.vals[p.id])}</b></div>`).join('')}</div></section>`:''}`;}
 async function saveInfo(){if(preview)return;const o={...personalInfo};['husbandName','wifeName','familyName','phone1','phone2','note'].forEach(k=>o[k]=$('me_'+k).value);personalInfo=session.profile=o;try{await api('PUT','profile',o);showToast('נשמר');}catch(e){fail(e);}}

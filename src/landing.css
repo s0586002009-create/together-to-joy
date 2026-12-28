@@ -23,3 +23,4 @@ nav.main button{display:flex;align-items:center;gap:8px}.go>span,.lines .ic{disp
 .seg.two{grid-template-columns:1fr 1fr}
 .end2 .fin{font:700 clamp(44px,6vw,64px)/1.2 'Frank Ruhl Libre',serif;margin:0 0 14px;text-wrap:balance}
 .end2 .fin+h2{font-size:clamp(22px,3vw,28px)}
+.ilist span{text-wrap:balance}

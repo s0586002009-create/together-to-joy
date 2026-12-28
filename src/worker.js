@@ -1,5 +1,5 @@
 import {PRIVACY} from './privacy.js';
-import {clean,view,deposit,curLabel,txt,EMOJI} from './shared.js';
+import {clean,view,deposit,autoFill,curLabel,txt,EMOJI} from './shared.js';
 const DAY=864e5;
 class E extends Error{constructor(s,m){super(m);this.status=s;}}
 const json=(o,s=200,h={})=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...h}});
@@ -56,11 +56,13 @@ async function api(req,env,url){
     const boss=()=>{if(!me.manager)throw new E(403,'רק מנהל המשפחה יכול לעשות את זה.');};
     const save=(d,v)=>q('UPDATE funds SET data=?,name=?,version=version+1,updated=? WHERE id=? AND version=?',JSON.stringify(d),d.fundName||row.name,Date.now(),id,v);
     const keep=async()=>{const l=await q('SELECT MAX(ts) t FROM backups WHERE fund=?',id).first();if(!l.t||Date.now()-l.t>6e5)await db.batch([q('INSERT OR IGNORE INTO backups VALUES(?,?,?)',id,Date.now(),row.data),q('DELETE FROM backups WHERE fund=? AND ts NOT IN(SELECT ts FROM backups WHERE fund=? ORDER BY ts DESC LIMIT 40)',id,id)]);};
-    if(!P[2]&&M==='GET'){const same=url.searchParams.get('v');const sig=`${row.version}.${+me.manager}${+me.amounts}${+me.names}${+me.total}.${me.participant||''}`;if(same===sig)return json({same:true});const r=await pub(clean(JSON.parse(row.data)),row.version).json();return json({...r,sig});}
+    if(!P[2]&&M==='GET'){const cur=clean(JSON.parse(row.data));if(autoFill(cur)){await keep();if((await save(cur,row.version).run()).meta.changes){row.data=JSON.stringify(cur);row.version++;}else{const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();row.data=f.data;row.version=f.version;}}
+      const same=url.searchParams.get('v');const sig=`${row.version}.${+me.manager}${+me.amounts}${+me.names}${+me.total}.${me.participant||''}`;if(same===sig)return json({same:true});const r=await pub(clean(JSON.parse(row.data)),row.version).json();return json({...r,sig});}
     if(!P[2]&&M==='PUT'){boss();if(row.version!==body.version)return json({error:'conflict',data:clean(JSON.parse(row.data)),version:row.version},409);const d=clean(body.data);await keep();const r=await save(d,row.version).run();if(!r.meta.changes){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();return json({error:'conflict',data:clean(JSON.parse(f.data)),version:f.version},409);}return json({ok:true,version:row.version+1});}
     if(P[2]==='mine'&&M==='POST'){
       await keep();for(let i=0;i<6;i++){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();let d=clean(JSON.parse(f.data));
-        if('amount'in body){const a=Number(body.amount);if(!Number.isFinite(a)||a<0||a>1e6)throw new E(400,'הסכום לא תקין.');try{d=deposit(d,me.participant,a,curLabel());}catch(e){throw new E(400,e.message);}}
+        if('amount'in body){const a=Number(body.amount);if(!Number.isFinite(a)||a<0||a>1e6)throw new E(400,'הסכום לא תקין.');try{d=deposit(d,me.participant,'id'in body?{id:String(body.id),amount:a}:a,curLabel());}catch(e){throw new E(400,e.message);}}
+        if('add'in body){const a=Number(body.add);if(!Number.isFinite(a)||a<=0||a>1e6)throw new E(400,'הסכום לא תקין.');try{d=deposit(d,me.participant,{add:a},curLabel());}catch(e){throw new E(400,e.message);}}
         if('emoji'in body){const p=d.participants.find(x=>x.id===me.participant);if(p)p.emoji=body.emoji;d=clean(d);}
         if((await save(d,f.version).run()).meta.changes)return pub(d,f.version+1);}
       throw new E(503,'יש עומס, נסה שוב.');}

@@ -3,6 +3,8 @@ export const MONTHS=['ינואר','פברואר','מרץ','אפריל','מאי',
 const PAL=['#059669','#d4af37','#2563eb','#7c3aed','#dc2626','#0891b2','#ea580c','#4d7c0f'];
 export const EMOJI=['😊','👨‍👩‍👧','💑','🏡','⭐','🌟','❤️','🕊️'];
 export function monthKey(l){const m=/^(\S+) (\d\d)$/.exec(String(l||'').trim());const i=m?MONTHS.indexOf(m[1]):-1;return i<0?null:(+m[2])*12+i;}
+export const monthLabel=k=>MONTHS[k%12]+' '+String(Math.floor(k/12)).padStart(2,'0');
+export const isoDay=(now=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
 export function curLabel(now=new Date()){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit'}).formatToParts(now);const g=t=>p.find(x=>x.type===t).value;return MONTHS[+g('month')-1]+' '+g('year').slice(2);}
 // גרש וגרשיים עבריים במקום ' ו-", כדי ששם כמו גמ"ח לא ישבור את הדף ואי אפשר להזריק קוד
 export function txt(v,n=80,nl=false){let s=String(v??'').replace(nl?/[\u0000-\u0009\u000b-\u001f\u007f]/g:/[\u0000-\u001f\u007f]/g,' ').replace(/[<>`\\]/g,'').replace(/&/g,'+').replace(/"/g,'״').replace(/'/g,'׳');return s.slice(0,n);}
@@ -10,9 +12,17 @@ const num=(v,max=1e8)=>{v=Number(v);return Number.isFinite(v)?Math.min(max,Math.
 const okId=v=>/^[\w-]{1,60}$/.test(String(v))&&!['__proto__','constructor','prototype'].includes(String(v));
 const date=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')?v:'';
 const arr=(v,n)=>Array.isArray(v)?v.slice(0,n).filter(x=>x&&typeof x==='object'):[];
-function people(list){const seen=new Set();return arr(list,60).filter(p=>okId(p.id)&&!seen.has(String(p.id))&&seen.add(String(p.id))).map((p,i)=>({id:String(p.id),name:txt(p.name),husbandName:txt(p.husbandName,40),wifeName:txt(p.wifeName,40),familyName:txt(p.familyName,40),emoji:EMOJI.includes(p.emoji)?p.emoji:'',target:num(p.target),color:/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:PAL[i%PAL.length],locked:!!p.locked,fixedMonthly:num(p.fixedMonthly)}));}
-function months(list,ps){const m=new Map();for(const h of arr(list,600)){const label=txt(h.label,20).trim(),k=monthKey(label);if(k===null)continue;let r=m.get(k);if(!r){r={id:'m'+k,label,vals:{},note:'',locked:false};ps.forEach(p=>r.vals[p.id]=0);m.set(k,r);}
-  ps.forEach(p=>r.vals[p.id]=num(r.vals[p.id]+num(h.vals&&Object.hasOwn(h.vals,p.id)?h.vals[p.id]:0)));r.note=[r.note,txt(h.note,200)].filter(Boolean).join(' · ').slice(0,200);r.locked=r.locked||!!h.locked;}
+function people(list){const seen=new Set();return arr(list,60).filter(p=>okId(p.id)&&!seen.has(String(p.id))&&seen.add(String(p.id))).map((p,i)=>({id:String(p.id),name:txt(p.name),husbandName:txt(p.husbandName,40),wifeName:txt(p.wifeName,40),familyName:txt(p.familyName,40),emoji:EMOJI.includes(p.emoji)?p.emoji:'',target:num(p.target),color:/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:PAL[i%PAL.length],locked:!!p.locked,fixedMonthly:num(p.fixedMonthly),auto:!!p.auto&&num(p.fixedMonthly)>0,autoDay:Math.min(28,Math.max(1,Math.round(num(p.autoDay))||10)),autoLast:Math.round(num(p.autoLast,1e4))}));}
+// כמה הפקדות באותו חודש: לכל אחת סכום ותאריך, והסכום של החודש הוא תמיד החיבור שלהן
+const deps=l=>{const seen=new Set();return arr(l,40).filter(x=>okId(x.id)&&num(x.a)>0&&!seen.has(String(x.id))&&seen.add(String(x.id))).map(x=>({id:String(x.id),a:num(x.a),d:date(x.d),s:!!x.s}));};
+export const depsOf=(h,id)=>h?.items&&Object.hasOwn(h.items,id)?h.items[id]:h?.vals?.[id]>0?[{id:'v0',a:h.vals[id],d:'',s:false}]:[];
+export const setDeps=(h,id,l)=>{h.items={...h.items,[id]:l};h.vals={...h.vals,[id]:num(l.reduce((a,x)=>a+x.a,0))};};
+function months(list,ps){const m=new Map();for(const h of arr(list,600)){const label=txt(h.label,20).trim(),k=monthKey(label);if(k===null)continue;let r=m.get(k);if(!r){r={id:'m'+k,label,vals:{},items:{},note:'',locked:false};ps.forEach(p=>r.vals[p.id]=0);m.set(k,r);}
+  const own=(o,id)=>o&&typeof o==='object'&&Object.hasOwn(o,id);
+  ps.forEach(({id})=>{const v=own(h.vals,id)?num(h.vals[id]):0,has=own(h.items,id)&&Array.isArray(h.items[id]);
+    if(!has&&!own(r.items,id)){r.vals[id]=num(r.vals[id]+v);return;}
+    const l=deps([...depsOf(r,id),...(has?deps(h.items[id]):v?[{id:'v'+r.vals[id],a:v}]:[])]);setDeps(r,id,l);});
+  r.note=[r.note,txt(h.note,200)].filter(Boolean).join(' · ').slice(0,200);r.locked=r.locked||!!h.locked;}
   return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
 export function clean(s){s=s&&typeof s==='object'?s:{};const w=s.wedding||{},participants=people(s.participants);
   return{goal:num(s.goal),deadline:date(s.deadline),savingsLocation:txt(s.savingsLocation,160),fundName:txt(s.fundName),aboutText:txt(s.aboutText,3000,true),reminderDay:Math.min(28,Math.max(1,Math.round(num(s.reminderDay))||20)),
@@ -25,8 +35,9 @@ export function view(state,me){
   if(me.manager)return state;
   const s=structuredClone(state),mine=s.participants.find(p=>p.id===me.participant)||null;
   if(me.amounts&&me.names)return s;
+  const mineItems=h=>mine&&h.items&&Object.hasOwn(h.items,mine.id)?{[mine.id]:h.items[mine.id]}:{};
   if(me.total===false&&!me.amounts){ // רק הסכום שלו: שום נתון משותף לא יוצא מהשרת
-    const now=curLabel(),v=h=>mine&&h.vals[mine.id]||0;s.history=s.history.filter(h=>v(h)||h.label===now&&h.locked).map(h=>({...h,note:'',vals:mine?{[mine.id]:v(h)}:{}}));
+    const now=curLabel(),v=h=>mine&&h.vals[mine.id]||0;s.history=s.history.filter(h=>v(h)||h.label===now&&h.locked).map(h=>({...h,note:'',vals:mine?{[mine.id]:v(h)}:{},items:mineItems(h)}));
     return{...s,participants:mine?[mine]:[],goal:mine?.target||0,wedding:{...s.wedding,target:0},changelog:[],archive:[]};}
   s.changelog=[];s.archive=s.archive.map(({detail,...a})=>me.amounts?a:{...a,participants:0});s.history.forEach(h=>h.note='');
   const others=s.participants.filter(p=>p!==mine);let groups;
@@ -34,13 +45,28 @@ export function view(state,me){
   else groups=others.length?[{ids:others.map(p=>p.id),id:'rest',name:'שאר המשפחה',target:others.reduce((a,p)=>a+p.target,0)}]:[];
   const blank=g=>({id:g.id,name:g.name,husbandName:'',wifeName:'',familyName:'',emoji:'',target:g.target,locked:false,fixedMonthly:0});
   s.participants=[...(mine?[mine]:[]),...groups.map((g,i)=>({...blank(g),color:g.id==='rest'?'#64748b':PAL.filter(c=>c!==mine?.color)[i%(PAL.length-1)]}))];
-  s.history=s.history.map(h=>{const v={};if(mine)v[mine.id]=h.vals[mine.id]||0;groups.forEach(g=>v[g.id]=g.ids.reduce((a,i)=>a+(h.vals[i]||0),0));return{...h,vals:v};});
+  s.history=s.history.map(h=>{const v={};if(mine)v[mine.id]=h.vals[mine.id]||0;groups.forEach(g=>v[g.id]=g.ids.reduce((a,i)=>a+(h.vals[i]||0),0));return{...h,vals:v,items:mineItems(h)};});
   return s;}
-export function deposit(state,pid,amount,label){ // הפקדה עצמית לחודש הנוכחי
+const newLog=(id,ts,msg)=>({ts,id,msg,date:new Date(ts).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem'})});
+// הפקדה עצמית לחודש הנוכחי. op: {add:סכום} עוד הפקדה, {id,amount} תיקון (0 מוחק), או מספר שמחליף הכול
+export function deposit(state,pid,op,label){
   const p=state.participants.find(x=>x.id===pid);if(!p)throw Error('עוד לא שויכת למשתתף. בקש ממנהל המשפחה לשייך אותך.');
   if(p.locked)throw Error('מנהל המשפחה נעל את העדכון שלך.');
   let h=state.history.find(x=>x.label===label);if(h?.locked)throw Error('החודש הזה נעול.');
-  if(!h){h={label,vals:{},note:''};state.history.push(h);}
-  const old=h.vals[pid]||0;h.vals[pid]=num(amount);
-  state.changelog.unshift({ts:Date.now(),id:'c'+Date.now()+Math.random().toString(36).slice(2,6),msg:`עדכון אישי: ${p.name} | ${label} | ₪${old} ← ₪${h.vals[pid]}`,date:new Date().toLocaleString('he-IL',{timeZone:'Asia/Jerusalem'})});
+  if(!h){h={label,vals:{},items:{},note:''};state.history.push(h);}
+  const old=h.vals[pid]||0,l=depsOf(h,pid),mk=a=>({id:'d'+Date.now()+Math.random().toString(36).slice(2,6),a:num(a),d:isoDay(),s:false});let n;
+  if(typeof op==='number')n=op>0?[mk(op)]:[];
+  else if('add'in op){if(l.length>=40)throw Error('יש יותר מדי הפקדות בחודש הזה.');n=[...l,mk(op.add)];}
+  else{if(!l.some(x=>x.id===op.id))throw Error('ההפקדה הזאת כבר לא קיימת.');n=l.map(x=>x.id===op.id?{...x,a:num(op.amount)}:x).filter(x=>x.a>0);}
+  setDeps(h,pid,n);state.changelog.unshift(newLog('c'+Date.now()+Math.random().toString(36).slice(2,6),Date.now(),`עדכון אישי: ${p.name} | ${label} | ₪${old} ← ₪${h.vals[pid]}`));
   return clean(state);}
+// הוראות קבע: כל חודש, מהיום שנקבע, הסכום הקבוע נרשם פעם אחת. אם המנהל מחק אותו, הוא לא חוזר
+export function autoFill(state,now=new Date()){const iso=isoDay(now),k=monthKey(curLabel(now)),day=+iso.slice(8);let changed=false;
+  for(const p of state.participants){if(!p.auto||!(p.fixedMonthly>0))continue;
+    for(let m=Math.max((p.autoLast||k-1)+1,k-12);m<=k;m++){if(m===k&&day<p.autoDay)break;
+      const label=monthLabel(m);let h=state.history.find(x=>monthKey(x.label)===m);const l=depsOf(h,p.id);
+      if(!h?.locked&&!l.some(x=>x.a===p.fixedMonthly)){if(!h){h={id:'m'+m,label,vals:Object.fromEntries(state.participants.map(x=>[x.id,0])),items:{},note:'',locked:false};state.history.push(h);state.history.sort((a,b)=>monthKey(a.label)-monthKey(b.label));}
+        const d=`20${String(Math.floor(m/12)).padStart(2,'0')}-${String(m%12+1).padStart(2,'0')}-${String(p.autoDay).padStart(2,'0')}`;setDeps(h,p.id,[...l,{id:'auto'+m,a:p.fixedMonthly,d,s:true}]);
+        state.changelog.unshift(newLog(`auto-${p.id}-${m}`,Date.parse(d+'T09:00:00Z'),`הוראת קבע: ${p.name} | ${label} | ₪${p.fixedMonthly}`));}
+      p.autoLast=m;changed=true;}}
+  return changed;}

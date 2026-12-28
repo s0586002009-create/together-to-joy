@@ -98,6 +98,8 @@ nav.main button{display:flex;align-items:center;gap:8px}.go>span,.lines .ic{disp
 .pc2{display:none}@media(min-width:900px){.pc2{display:flex}}
 @media(max-width:899px){.calc .ct{display:flex;flex-direction:column}.calc .tot{order:1;margin-top:8px!important}.calc .sliders{order:2;gap:4px;margin:14px 0}.calc .lines{order:3}.dream .big{font-size:20px}.dream .lsec h2+*{margin-top:8px}#wvC{height:236px}.cv{margin-top:8px}}
 .seg.two{grid-template-columns:1fr 1fr}
+.end2 .fin{font:700 clamp(44px,6vw,64px)/1.2 'Frank Ruhl Libre',serif;margin:0 0 14px;text-wrap:balance}
+.end2 .fin+h2{font-size:clamp(22px,3vw,28px)}
 </style><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
 </head>
 <body>
@@ -612,7 +614,7 @@ function landing(msg=''){fund=null;status('');$('previewBar').style.display='non
   <section class="lsec two"><h2>ערכי המיזם</h2>${listOf(VALUES)}</section>
   <section class="how"><h2>איך זה עובד</h2><div class="shots" tabindex="0" role="region" aria-label="צילומי מסך">${[['home','מסך הבית','כמה נצבר, כמה חסר, וכמה הפקדתם החודש.','מסך הבית עם החופה שנארגת לפי הסכום'],['month','הוספת הפקדה','ניתן להעתיק מהחודש הקודם או להתחיל ריק.','מסך רישום ההפקדות לכל המשפחה'],['stats','סטטיסטיקות','גרפים, תחזית ופירוט.','מסך ההתקדמות עם התחזית והגרף'],['anon','אנונימי','סכומים ללא שמות.','טבלת החודשים בלי שמות']].map(([n,t,x,a])=>`<figure>${shot(n,a)}<figcaption><b>${t}</b><span>${x}</span></figcaption></figure>`).join('')}</div></section>
   <section class="lsec two"><h2>ניהול הכסף דרך גמ״ח</h2><div><p>אחת הדרכים הטובות לנהל את כספי הקופה היא דרך גמ״ח משפחתי:</p>${listOf(GEMACH)}</div></section>
-  <section class="end2"><h2>התחל!</h2>${enterB()}<p class="sm">${window.DEMO_ONLY?'זה קובץ ניסיון עם נתוני הדגמה בלבד.':'מהחשבון שלך מגיעים לאתר רק השם וכתובת המייל. <a href="/privacy">מדיניות פרטיות</a>'}</p><button class="link" id="wvS" onclick="Weave.toggle()">עצירת תנועה</button></section></div>`;scrollTo(0,0);Weave.start();}
+  <section class="end2"><p class="fin">מפקידים יחד, שמחים יחד.</p><h2>התחל!</h2>${enterB()}<p class="sm">${window.DEMO_ONLY?'זה קובץ ניסיון עם נתוני הדגמה בלבד.':'מהחשבון שלך מגיעים לאתר רק השם וכתובת המייל. <a href="/privacy">מדיניות פרטיות</a>'}</p><button class="link" id="wvS" onclick="Weave.toggle()">עצירת תנועה</button></section></div>`;scrollTo(0,0);Weave.start();}
 // כניסת ניסיון: בוחרים משתמש לדוגמה ורואים את האתר בדיוק כמוהו
 function roles(){loadDemo();screen(`<h1>במי להיכנס?</h1><p class="mu">${window.DEMO_ONLY?'בקובץ הניסיון אין חיבור ל-Google. ':''}בחר משתמש לדוגמה, ותראה את האתר בדיוק כמו שהוא רואה אותו.</p><div class="lines" style="margin-top:14px">${demo.users.map((u,i)=>{if(u.participant&&demo.users.findIndex(x=>x.participant===u.participant)<i)return '';const p=demo.data.participants.find(x=>x.id===u.participant);return `<button onclick="startDemo(demo.users[${i}].email)"><span><b style="font-weight:500">${p?rawName(p):`<bdi>${txt(u.email)}</bdi>`}</b><br><span class="mu sm">${LEVEL[levelOf(u)]}</span></span>${CHEV}</button>`}).join('')}</div><div class="row" style="margin-top:14px"><button class="link" onclick="landing()">חזרה</button><button class="link" onclick="demo=null;LS.set('demo','');roles();showToast('נתוני ההדגמה חזרו להתחלה')">איפוס ההדגמה</button></div>`);}
 

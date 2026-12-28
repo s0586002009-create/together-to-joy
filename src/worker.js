@@ -43,7 +43,7 @@ async function api(req,env,url){
     const name=txt(body.name).trim();if(!name)throw new E(400,'צריך שם לקופה.');
     if(!owner&&(await q("SELECT COUNT(*) n FROM funds WHERE creator=?",u.ukey).first()).n>=3)throw new E(400,'אפשר לפתוח עד 3 קופות.');
     const id=rnd(8),now=Date.now(),st=owner?'active':'pending';
-    await db.batch([q('INSERT INTO funds(id,name,status,creator,data,created,updated) VALUES(?,?,?,?,?,?,?)',id,name,st,u.ukey,JSON.stringify(empty(name)),now,now),q('INSERT INTO members VALUES(?,?,?,1,NULL,1,1)',id,u.ukey,u.email)]);return json({id,status:st});}
+    await db.batch([q('INSERT INTO funds(id,name,status,creator,data,created,updated) VALUES(?,?,?,?,?,?,?)',id,name,st,u.ukey,JSON.stringify(empty(name)),now,now),q('INSERT INTO members(fund,ukey,email,manager,participant,amounts,names) VALUES(?,?,?,1,NULL,1,1)',id,u.ukey,u.email)]);return json({id,status:st});}
   if(P[0]==='admin'){
     if(!owner)throw new E(403,'רק למנהל הכללי.');
     if(M==='GET'){const r=await q("SELECT f.id,f.name,f.status,f.created,f.updated,(SELECT COUNT(*) FROM members m WHERE m.fund=f.id) users,(SELECT GROUP_CONCAT(m.email,', ') FROM members m WHERE m.fund=f.id AND m.manager=1) managers FROM funds f ORDER BY f.status='pending' DESC,f.created DESC").all();return json({funds:r.results});}
@@ -65,13 +65,13 @@ async function api(req,env,url){
         if((await save(d,f.version).run()).meta.changes)return pub(d,f.version+1);}
       throw new E(503,'יש עומס, נסה שוב.');}
     if(P[2]==='members'){boss();
-      const list=async()=>json({members:(await q("SELECT m.email,m.manager,m.participant,m.amounts,m.names,u.seen,u.name FROM members m LEFT JOIN users u ON u.ukey=m.ukey WHERE m.fund=? ORDER BY m.manager DESC,m.email",id).all()).results});
+      const list=async()=>json({members:(await q("SELECT m.email,m.manager,m.participant,m.amounts,m.names,m.mail,u.seen,u.name FROM members m LEFT JOIN users u ON u.ukey=m.ukey WHERE m.fund=? ORDER BY m.manager DESC,m.email",id).all()).results});
       if(M==='GET')return list();
       const k=ukey(body.email);if(!k)throw new E(400,'כתובת המייל לא תקינה.');
       const cur=await q('SELECT * FROM members WHERE fund=? AND ukey=?',id,k).first();
       const last=async()=>{if(cur?.manager&&(await q('SELECT COUNT(*) n FROM members WHERE fund=? AND manager=1',id).first()).n<2)throw new E(400,'חייב להישאר לפחות מנהל אחד בקופה.');};
       if(M==='PUT'){const ps=clean(JSON.parse(row.data)).participants;const pid=ps.some(p=>p.id===body.participant)?body.participant:null,mg=body.manager?1:0,am=body.amounts?1:0;if(!mg)await last();if(!cur&&(await q('SELECT COUNT(*) n FROM members WHERE fund=?',id).first()).n>=150)throw new E(400,'יש יותר מדי משתמשים.');
-        await q('INSERT INTO members VALUES(?,?,?,?,?,?,?) ON CONFLICT(fund,ukey) DO UPDATE SET manager=excluded.manager,participant=excluded.participant,amounts=excluded.amounts,names=excluded.names',id,k,String(body.email).trim().toLowerCase(),mg,pid,am,am&&body.names?1:0).run();return list();}
+        await q('INSERT INTO members(fund,ukey,email,manager,participant,amounts,names,mail) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(fund,ukey) DO UPDATE SET manager=excluded.manager,participant=excluded.participant,amounts=excluded.amounts,names=excluded.names,mail=excluded.mail',id,k,String(body.email).trim().toLowerCase(),mg,pid,am,am&&body.names?1:0,'mail'in body?(body.mail?1:0):cur?.mail??1).run();return list();}
       if(M==='DELETE'){await last();await q('DELETE FROM members WHERE fund=? AND ukey=?',id,k).run();return list();}}
     if(P[2]==='backups'&&M==='GET'){boss();if(P[3]){const b=await q('SELECT data FROM backups WHERE fund=? AND ts=?',id,+P[3]).first();if(!b)throw new E(404,'הגיבוי לא נמצא.');return json({data:clean(JSON.parse(b.data))});}return json({backups:(await q('SELECT ts FROM backups WHERE fund=? ORDER BY ts DESC',id).all()).results});}
   }

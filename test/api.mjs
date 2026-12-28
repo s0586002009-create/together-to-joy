@@ -45,6 +45,11 @@ try{
   await call(b,'POST',`fund/${id}/cheer`,{});ok(!(await G(b)).cheer&&(await G(x)).cheer&&(await G(mg)).cheer,'once per person');
   await set(50000);ok(!(await G(b)).cheer,'gone when below');await call(b,'POST',`fund/${id}/cheer`,{});await set(100);ok((await G(b)).cheer,'new goal, new cheer');await set(50000);
   ok((await call(own,'POST',`fund/${id}/cheer`,{})).s===404,'stranger cheer');await call(mg,'PUT',`fund/${id}/members`,{email:'x@gmail.com',participant:'p3',amounts:false,names:true,total:true});d=await G(mg);}
+ {const G=async c=>(await call(c,'GET','fund/'+id)).j,T=(c,v)=>call(c,'POST',`fund/${id}/mine`,{target:v}),g0=(await G(mg)).data.goal,t0=(await G(b)).data.participants.find(p=>p.id==='p2').target;
+  ok((await T(b,t0)).s===400&&(await T(b,1)).s===400&&(await T(b,-5)).s===400&&(await T(b,'x')).s===400,'cannot lower own target');
+  ok((await T(b,t0+500)).s===200&&(await T(b,t0+900)).s===200,'raise own target');const m=await G(mg);ok(m.data.asks.length===1&&m.data.asks[0].from===t0&&m.data.asks[0].to===t0+900&&m.data.goal===g0,'manager told once, shared goal unchanged '+JSON.stringify(m.data.asks));
+  ok(!(await G(b)).data.asks.length&&!(await G(a)).data.asks.length&&!(await G(x)).data.asks.length,'only manager sees it');
+  ok((await T(x,99999)).s===200&&(await G(mg)).data.asks.length===2,'second couple');const m2=await G(mg);m2.data.asks=[];await call(mg,'PUT','fund/'+id,{data:m2.data,version:m2.version});ok(!(await G(mg)).data.asks.length,'handled');d=await G(mg);}
  d.data.history.at(-1).locked=true;await call(mg,'PUT','fund/'+id,{data:d.data,version:d.version});ok((await call(a,'POST',`fund/${id}/mine`,{amount:5})).s===400,'locked');
  ok((await call(mg,'PUT',`fund/${id}/members`,{email:'bossone@gmail.com',manager:false})).s===400,'last manager');ok((await call(mg,'DELETE',`fund/${id}/members`,{email:'boss.one@gmail.com'})).s===400,'last manager del');
  ok((await call(a,'POST',`fund/${id}/mine`,{amount:5},{origin:'https://evil.com'})).s===403,'origin');

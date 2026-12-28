@@ -28,13 +28,14 @@ export function clean(s){s=s&&typeof s==='object'?s:{};const w=s.wedding||{},par
   return{goal:num(s.goal),deadline:date(s.deadline),savingsLocation:txt(s.savingsLocation,160),fundName:txt(s.fundName),aboutText:txt(s.aboutText,3000,true),reminderDay:Math.min(28,Math.max(1,Math.round(num(s.reminderDay))||20)),
     wedding:{active:!!w.active,name:txt(w.name),date:date(w.date),target:num(w.target)},participants,history:months(s.history,participants),
     archive:arr(s.archive,50).map(a=>{const d=a.detail&&typeof a.detail==='object'?a.detail:null,dp=d?people(d.participants):[];return{id:okId(a.id)?String(a.id):'a'+num(a.ts),name:txt(a.name),date:date(a.date),collected:num(a.collected),months:num(a.months),participants:num(a.participants),archivedAt:txt(a.archivedAt,20),...(d?{detail:{participants:dp,history:months(d.history,dp)}}:{})};}),
+    asks:arr(s.asks,60).filter((x,i,l)=>participants.some(p=>p.id===String(x.p))&&num(x.to)>num(x.from)&&l.findIndex(y=>y.p===x.p)===i).map(x=>({id:'t'+x.p,p:String(x.p),from:num(x.from),to:num(x.to)})),
     changelog:arr(s.changelog,80).map(c=>({id:okId(c.id)?String(c.id):'c'+num(c.ts,1e15),ts:num(c.ts,1e15),msg:txt(c.msg,240),date:txt(c.date,40)}))};}
 const hash=s=>{let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 // me: {email, manager, participant, amounts, names, total}
 export function view(state,me){
   if(me.manager)return state;
   const s=structuredClone(state),mine=s.participants.find(p=>p.id===me.participant)||null;
-  if(me.amounts&&me.names)return s;
+  s.asks=[];if(me.amounts&&me.names)return s;
   const mineItems=h=>mine&&h.items&&Object.hasOwn(h.items,mine.id)?{[mine.id]:h.items[mine.id]}:{};
   if(me.total===false&&!me.amounts){ // רק הסכום שלו: שום נתון משותף לא יוצא מהשרת
     const now=curLabel(),v=h=>mine&&h.vals[mine.id]||0;s.history=s.history.filter(h=>v(h)||h.label===now&&h.locked).map(h=>({...h,note:'',vals:mine?{[mine.id]:v(h)}:{},items:mineItems(h)}));
@@ -62,6 +63,13 @@ export function deposit(state,pid,op,label){
   else{if(!l.some(x=>x.id===op.id))throw Error('ההפקדה הזאת כבר לא קיימת.');n=l.map(x=>x.id===op.id?{...x,a:num(op.amount)}:x).filter(x=>x.a>0);}
   setDeps(h,pid,n);state.changelog.unshift(newLog('c'+Date.now()+Math.random().toString(36).slice(2,6),Date.now(),`עדכון אישי: ${p.name} | ${label} | ₪${old} ← ₪${h.vals[pid]}`));
   return clean(state);}
+// משתתף מעלה את היעד שלו. המנהל מקבל על זה הודעה באתר, והוא מחליט אם להעלות גם את היעד של כולם
+export function raise(state,pid,v){const p=state.participants.find(x=>x.id===pid),n=num(v);
+  if(!p)throw Error('עוד לא שויכת למשתתף. בקש ממנהל המשפחה לשייך אותך.');if(p.locked)throw Error('מנהל המשפחה נעל את העדכון שלך.');
+  if(!(n>p.target))throw Error('הסכום צריך להיות גבוה מהיעד של היום.');
+  const was=state.asks.find(x=>x.p===pid),from=was?was.from:p.target;
+  state.changelog.unshift(newLog('c'+Date.now()+Math.random().toString(36).slice(2,6),Date.now(),`היעד של ${p.name}: ₪${p.target} ← ₪${n}`));
+  p.target=n;state.asks=[...state.asks.filter(x=>x!==was),{p:pid,from,to:n}];return clean(state);}
 // הוראות קבע: כל חודש, מהיום שנקבע, הסכום הקבוע נרשם פעם אחת. אם המנהל מחק אותו, הוא לא חוזר
 export function autoFill(state,now=new Date()){const iso=isoDay(now),k=monthKey(curLabel(now)),day=+iso.slice(8);let changed=false;
   for(const p of state.participants){if(!p.auto||!(p.fixedMonthly>0))continue;

@@ -1,5 +1,5 @@
 import {PRIVACY} from './privacy.js';
-import {clean,view,deposit,autoFill,reached,curLabel,txt,EMOJI} from './shared.js';
+import {clean,view,deposit,raise,autoFill,reached,curLabel,txt,EMOJI} from './shared.js';
 const DAY=864e5;
 class E extends Error{constructor(s,m){super(m);this.status=s;}}
 const json=(o,s=200,h={})=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...h}});
@@ -66,6 +66,7 @@ async function api(req,env,url){
       await keep();for(let i=0;i<6;i++){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();let d=clean(JSON.parse(f.data));
         if('amount'in body){const a=Number(body.amount);if(!Number.isFinite(a)||a<0||a>1e6)throw new E(400,'הסכום לא תקין.');try{d=deposit(d,me.participant,'id'in body?{id:String(body.id),amount:a}:a,curLabel());}catch(e){throw new E(400,e.message);}}
         if('add'in body){const a=Number(body.add);if(!Number.isFinite(a)||a<=0||a>1e6)throw new E(400,'הסכום לא תקין.');try{d=deposit(d,me.participant,{add:a},curLabel());}catch(e){throw new E(400,e.message);}}
+        if('target'in body){const a=Number(body.target);if(!Number.isFinite(a)||a<=0||a>1e7)throw new E(400,'הסכום לא תקין.');try{d=raise(d,me.participant,a);}catch(e){throw new E(400,e.message);}}
         if('emoji'in body){const p=d.participants.find(x=>x.id===me.participant);if(p)p.emoji=body.emoji;d=clean(d);}
         if((await save(d,f.version).run()).meta.changes){await again(f.data,d);return pub(d,f.version+1);}}
       throw new E(503,'יש עומס, נסה שוב.');}

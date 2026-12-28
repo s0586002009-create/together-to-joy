@@ -1,0 +1,57 @@
+// ═══ כלים, סנכרון עם השרת והדגמה ═══
+let state=clean({}),currentPerm='member',personalInfo={};
+const $=id=>document.getElementById(id);
+const LS={get(k){try{return localStorage.getItem('ttj_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('ttj_'+k,v)}catch(e){}}};
+const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const libs={};
+function lib(n){if(window.XLSX&&n==='xlsx')return Promise.resolve();return libs[n]||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/lib/'+n+'.js';s.onload=ok;s.onerror=()=>{delete libs[n];s.remove();no(Error('lib'))};document.head.append(s)});}
+function rowSum(h){return Object.values(h.vals).reduce((a,b)=>a+b,0);}
+function fundTotal(){return state.history.reduce((a,h)=>a+rowSum(h),0);}
+// שלושה חודשים אחרונים. חודש נוכחי שעוד לא כולם עדכנו בו לא נספר, כדי שהתחזית לא תצנח סתם
+function last3(){const c=curLabel();return state.history.filter(h=>h.label!==c||state.participants.every(p=>h.vals[p.id]>0)).slice(-3);}
+let session={},fund=null,base=null,saveT=null,saving=false,preview=null;
+async function api(method,path,body){
+  if(session.demo)return demoApi(method,path,body);
+  let r;try{r=await fetch('/api/'+path,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});}catch(e){const x=Error('אין חיבור לאינטרנט.');x.offline=true;throw x;}
+  const j=await r.json().catch(()=>({}));if(r.status===409){const e=Error('conflict');e.conflict=j;throw e;}
+  if(!r.ok){const e=Error(j.error||'משהו השתבש, נסה שוב.');e.status=r.status;throw e;}return j;}
+const fail=e=>{if(e.status===401&&!session.demo){location.reload();return;}showToast('❌ '+e.message);};
+// מיזוג: מה שאני שיניתי נשאר, ומה שאחרים שינו בינתיים נכנס
+function merge(b,m,t){if(eq(m,b))return t;if(eq(t,b)||eq(m,t))return m;
+  if(Array.isArray(m)&&Array.isArray(t)&&Array.isArray(b)){const g=(a,i)=>a.find(x=>x.id===i),out=[];for(const x of m){const bx=g(b,x.id),tx=g(t,x.id);if(tx)out.push(merge(bx||{},x,tx));else if(!bx||!eq(bx,x))out.push(x);}for(const x of t)if(!g(m,x.id)&&!g(b,x.id))out.push(x);return out;}
+  if(m&&t&&typeof m==='object'&&typeof t==='object'){const o={};for(const k of new Set([...Object.keys(t),...Object.keys(m)]))o[k]=k in m&&k in t?merge(b?.[k],m[k],t[k]):k in m?m[k]:t[k];return o;}
+  return m;}
+function status(t,c=''){const e=$('saveState');e.textContent=t;e.className=c;}
+function saveToStorage(){if(!fund||preview||currentPerm!=='admin')return;if(eq(state,base)){if(!saving){clearTimeout(saveT);status('');}return;}status('שומר…');clearTimeout(saveT);saveT=setTimeout(push,700);}
+async function push(){
+  if(saving||!fund||preview)return;const sent=clean(state);if(eq(sent,base)){status('');return;}saving=true;let again=0;
+  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';status('נשמר ✓','ok');setTimeout(()=>{if($('saveState').textContent==='נשמר ✓')status('')},2500);}
+  catch(e){if(e.conflict){adopt(e.conflict.data,e.conflict.version);again=50;}else if(e.offline){status('אין חיבור, ננסה שוב','bad');again=5000;}else{status('לא נשמר','bad');fail(e);}}
+  saving=false;if(again)setTimeout(push,again);else if(!eq(clean(state),base))saveToStorage();}
+function adopt(data,version){const old=base;state=clean(merge(old,clean(state),data));base=data;fund.version=version;refreshAll();}
+async function pull(){if(!fund||preview||saving||saveT&&!eq(clean(state),base)||document.hidden||session.demo)return;
+  try{const r=await api('GET',`fund/${fund.id}?v=${encodeURIComponent(fund.sig||'')}`);if(r.same||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return;setFund(r);refreshAll();}catch(e){if(e.status===403||e.status===404)location.reload();}}
+function setFund(r){fund={...fund,version:r.version,me:r.me,sig:r.sig};base=clean(r.data);state=clean(r.data);currentPerm=r.me.manager?'admin':'member';}
+
+const G='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.07H2.18a11 11 0 0 0 0 9.86l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A11 11 0 0 0 2.18 7.07l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38z"/></svg>';
+async function signIn(b){if(window.DEMO_ONLY){roles();return;}b.disabled=true;try{const r=await api('POST','start',{});if(!r.clientId){landing('הכניסה עם Google עוד לא הופעלה באתר.');return;}
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:r.clientId,redirect_uri:location.origin+'/',response_type:'id_token',scope:'openid email profile',nonce:r.nonce,prompt:'select_account'});}catch(e){landing(e.message);}}
+let demo;
+function newDemo(){const P=[['ישראל','ישראלה','ישראלי',20000,'#059669',700],['שמעון','רבקה','כהן',20000,'#d4af37',700],['יעקב','לאה','לוי',12000,'#2563eb',350],['משה','שרה','ברגר',12000,'#7c3aed',350]],now=monthKey(curLabel()),history=[];
+  for(let i=16;i>=1;i--){const k=now-i,v={};P.forEach((p,j)=>v['d'+(j+1)]=p[5]+(i<5?100:0));if(i===9)v.d2=1400;if(i===13)v.d4=0;if(i===12)v.d4=700;history.push({label:MONTHS[k%12]+' '+Math.floor(k/12),vals:v,note:{16:'פתיחת הקופה',12:'השלמה מהחודש הקודם',9:'תוספת חד פעמית'}[i]||'',locked:i>12});}
+  history.push({label:curLabel(),vals:{d2:800,d3:450},note:''});const y=new Date().getFullYear()+1;
+  demo={v:1,data:clean({goal:60000,deadline:y+'-10-30',fundName:'קופת משפחת ישראלי',savingsLocation:'גמ״ח לדוגמה',wedding:{active:true,name:'חתונת בנצי',date:y+'-11-15',target:60000},participants:P.map((p,i)=>({id:'d'+(i+1),husbandName:p[0],wifeName:p[1],familyName:p[2],name:`${p[0]} ו${p[1]} ${p[2]}`,target:p[3],color:p[4],fixedMonthly:0})),history,archive:[{id:'a1',name:'חתונת יעל',date:'2024-06-10',collected:43200,months:24,participants:3,archivedAt:'12.6.2024'}],changelog:[{id:'c1',ts:1,msg:full(curLabel())+' | יעקב ולאה לוי: 0 ← 450',date:'אתמול'}]}),backups:[],
+    users:[{email:'manager@example.com',manager:1,participant:'d1',amounts:1,names:1,seen:Date.now()},{email:'rivka@example.com',manager:0,participant:'d2',amounts:1,names:1,seen:Date.now()-864e5},{email:'yaakov@example.com',manager:0,participant:'d3',amounts:1,names:0,seen:null},{email:'moshe@example.com',manager:0,participant:'d4',amounts:0,names:0,seen:null}],
+    funds:[{id:'demo',name:'קופת משפחת ישראלי',status:'active',users:4,managers:'manager@example.com',created:Date.now()-5e10},{id:'f2',name:'קופת משפחת לדוגמה',status:'pending',users:1,managers:'new@example.com',created:Date.now()-864e5}]};
+  saveDemo();}
+const saveDemo=()=>LS.set('demo',JSON.stringify(demo));
+function loadDemo(){if(demo)return;try{const d=JSON.parse(LS.get('demo')||'null');if(d?.users?.length&&d.data)demo={...d,data:clean(d.data)};}catch(e){}if(!demo)newDemo();}
+function startDemo(email='manager@example.com'){loadDemo();const u=demo.users.find(x=>x.email===email);if(!u){roles();return;}u.seen=Date.now();demo.me=email;saveDemo();const p=demo.data.participants.find(x=>x.id===u.participant);session={demo:1,name:p?rawName(p):email,email,owner:email==='manager@example.com',profile:{},funds:[]};enter('demo');}
+async function demoApi(...a){const r=await demoDo(...a);if(a[0]!=='GET')saveDemo();return r;}
+async function demoDo(M,p,b){const c=x=>structuredClone(x),D=demo,U=D.users.find(u=>u.email===D.me)||{},me={email:D.me,manager:!!U.manager,participant:U.participant,amounts:!!U.amounts,names:!!U.names},F=()=>({data:view(c(D.data),me),version:D.v,me,sig:''+D.v});p=p.split('?')[0].split('/');if(p[0]==='admin'?!session.owner:p[0]==='fund'&&!me.manager&&(p[2]?p[2]!=='mine':M!=='GET'))throw Error('רק למנהל.');
+  if(p[0]==='admin'){const f=D.funds.find(x=>x.id===b?.id);if(M==='POST')f.status=b.status;if(M==='DELETE')D.funds=D.funds.filter(x=>x!==f);return{funds:c(D.funds)};}
+  if(p[0]==='me')return c(session);if(p[0]!=='fund')return{};
+  if(!p[2]){if(M==='PUT'){D.backups.unshift({ts:Date.now(),data:c(D.data)});D.backups.length=Math.min(20,D.backups.length);D.data=clean(b.data);D.v++;return{version:D.v};}return F();}
+  if(p[2]==='mine'){if('amount'in b)D.data=deposit(c(D.data),me.participant,b.amount,curLabel());else{D.data.participants.find(x=>x.id===me.participant).emoji=b.emoji;D.data=clean(D.data);}D.v++;return F();}
+  if(p[2]==='members'){const i=D.users.findIndex(u=>u.email===b?.email);if(M==='PUT'){if(!/^\S+@\S+\.\S+$/.test(b.email))throw Error('כתובת המייל לא תקינה.');if(i>=0&&D.users[i].manager&&!b.manager&&D.users.filter(u=>u.manager).length<2)throw Error('חייב להישאר לפחות מנהל אחד בקופה.');const u={...b,names:b.amounts&&b.names};i<0?D.users.push(u):D.users[i]=u;}if(M==='DELETE'){if(D.users[i].manager&&D.users.filter(u=>u.manager).length<2)throw Error('חייב להישאר לפחות מנהל אחד בקופה.');D.users.splice(i,1);}return{members:c(D.users)};}
+  if(p[2]==='backups')return p[3]?{data:c(D.backups.find(x=>x.ts==p[3]).data)}:{backups:c(D.backups)};}

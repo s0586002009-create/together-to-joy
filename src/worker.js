@@ -1,0 +1,82 @@
+import {clean,view,deposit,curLabel,txt,EMOJI} from './shared.js';
+const DAY=864e5;
+class E extends Error{constructor(s,m){super(m);this.status=s;}}
+const json=(o,s=200,h={})=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...h}});
+const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const cookie=(r,k)=>(r.headers.get('cookie')||'').split(/;\s*/).find(c=>c.startsWith(k+'='))?.slice(k.length+1)||'';
+const setC=(k,v,age)=>`${k}=${v}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+// לג'ימייל נקודות בכתובת לא משנות, אז מתעלמים מהן בהשוואה
+const ukey=e=>{e=String(e||'').trim().toLowerCase();if(!/^[^\s@<>"'`&\\]{1,64}@[a-z0-9.-]+\.[a-z]{2,}$/.test(e))return'';let[a,d]=e.split('@');if(d==='googlemail.com')d='gmail.com';if(d==='gmail.com')a=a.split('+')[0].replace(/\./g,'');return a+'@'+d;};
+const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+let keys={at:0,list:[]};
+async function google(tok,nonce,env){
+  const p=String(tok).split('.');if(p.length!==3)throw new E(401,'הכניסה נכשלה, נסה שוב.');
+  let h,c;try{h=JSON.parse(new TextDecoder().decode(b64(p[0])));c=JSON.parse(new TextDecoder().decode(b64(p[1])));}catch{throw new E(401,'הכניסה נכשלה, נסה שוב.');}
+  let k=keys.list.find(x=>x.kid===h.kid);
+  if((!k&&Date.now()-keys.at>6e4)||Date.now()-keys.at>36e5){const r=await fetch(env.JWKS_URL||'https://www.googleapis.com/oauth2/v3/certs');if(r.ok)keys={at:Date.now(),list:(await r.json()).keys};k=keys.list.find(x=>x.kid===h.kid);}
+  if(!k||h.alg!=='RS256')throw new E(401,'הכניסה נכשלה, נסה שוב.');
+  const key=await crypto.subtle.importKey('jwk',{kty:k.kty,n:k.n,e:k.e},{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+  const ok=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,b64(p[2]),new TextEncoder().encode(p[0]+'.'+p[1]));
+  const now=Date.now()/1000;
+  if(!ok||c.aud!==env.GOOGLE_CLIENT_ID||!['https://accounts.google.com','accounts.google.com'].includes(c.iss)||c.exp<now-60||!nonce||c.nonce!==nonce||c.email_verified!==true)throw new E(401,'הכניסה נכשלה, נסה שוב.');
+  return c;}
+const empty=(name)=>clean({goal:50000,fundName:name});
+async function api(req,env,url){
+  const db=env.DB,q=(s,...a)=>db.prepare(s).bind(...a),M=req.method,P=url.pathname.slice(5).split('/').filter(Boolean);
+  if(M!=='GET'){if(req.headers.get('origin')!==url.origin)throw new E(403,'בקשה לא מוכרת.');if(+(req.headers.get('content-length')||0)>1e6)throw new E(413,'יותר מדי נתונים.');}
+  const body=M==='GET'?{}:await req.json().catch(()=>({}))||{};
+  if(P[0]==='start'&&M==='POST'){if(!env.GOOGLE_CLIENT_ID)return json({clientId:''});const n=rnd(16);return json({clientId:env.GOOGLE_CLIENT_ID,nonce:n},200,{'set-cookie':setC('ttj_n',n,600)});}
+  if(P[0]==='login'&&M==='POST'){
+    const c=await google(body.token,cookie(req,'ttj_n'),env),k=ukey(c.email);if(!k)throw new E(401,'הכתובת לא נתמכת.');const now=Date.now(),t=rnd(32);
+    await db.batch([q('INSERT INTO users(ukey,email,name,created,seen) VALUES(?,?,?,?,?) ON CONFLICT(ukey) DO UPDATE SET email=excluded.email,name=excluded.name,seen=excluded.seen',k,c.email.toLowerCase(),txt(c.name||''),now,now),q('INSERT INTO sessions VALUES(?,?,?)',await sha(t),k,now+30*DAY),q('DELETE FROM sessions WHERE expires<?',now)]);
+    const h=new Headers({'content-type':'application/json'});h.append('set-cookie',setC('ttj_s',t,2592000));h.append('set-cookie',setC('ttj_n','',0));return new Response('{"ok":true}',{headers:h});}
+  const tok=cookie(req,'ttj_s'),sid=tok?await sha(tok):'';
+  const u=sid&&await q('SELECT u.* FROM sessions s JOIN users u ON u.ukey=s.ukey WHERE s.id=? AND s.expires>?',sid,Date.now()).first();
+  if(P[0]==='logout'&&M==='POST'){if(sid)await q('DELETE FROM sessions WHERE id=?',sid).run();return json({ok:true},200,{'set-cookie':setC('ttj_s','',0)});}
+  if(!u)throw new E(401,'צריך להיכנס.');
+  const owner=u.ukey===ukey(env.OWNER);
+  if(P[0]==='me'&&M==='GET'){const f=await q('SELECT f.id,f.name,f.status,m.manager FROM members m JOIN funds f ON f.id=m.fund WHERE m.ukey=? ORDER BY f.created',u.ukey).all();return json({email:u.email,name:u.name,owner,profile:JSON.parse(u.profile||'{}'),funds:f.results});}
+  if(P[0]==='profile'&&M==='PUT'){const o={};for(const k of['husbandName','wifeName','familyName','phone1','phone2'])o[k]=txt(body[k],40);o.note=txt(body.note,500,true);o.emoji=EMOJI.includes(body.emoji)?body.emoji:'';await q('UPDATE users SET profile=? WHERE ukey=?',JSON.stringify(o),u.ukey).run();return json({ok:true});}
+  if(P[0]==='funds'&&M==='POST'){
+    const name=txt(body.name).trim();if(!name)throw new E(400,'צריך שם לקופה.');
+    if(!owner&&(await q("SELECT COUNT(*) n FROM funds WHERE creator=?",u.ukey).first()).n>=3)throw new E(400,'אפשר לפתוח עד 3 קופות.');
+    const id=rnd(8),now=Date.now(),st=owner?'active':'pending';
+    await db.batch([q('INSERT INTO funds(id,name,status,creator,data,created,updated) VALUES(?,?,?,?,?,?,?)',id,name,st,u.ukey,JSON.stringify(empty(name)),now,now),q('INSERT INTO members VALUES(?,?,?,1,NULL,1,1)',id,u.ukey,u.email)]);return json({id,status:st});}
+  if(P[0]==='admin'){
+    if(!owner)throw new E(403,'רק למנהל הכללי.');
+    if(M==='GET'){const r=await q("SELECT f.id,f.name,f.status,f.created,f.updated,(SELECT COUNT(*) FROM members m WHERE m.fund=f.id) users,(SELECT GROUP_CONCAT(m.email,', ') FROM members m WHERE m.fund=f.id AND m.manager=1) managers FROM funds f ORDER BY f.status='pending' DESC,f.created DESC").all();return json({funds:r.results});}
+    if(M==='POST'){if(!['active','blocked'].includes(body.status))throw new E(400,'פעולה לא מוכרת.');await q('UPDATE funds SET status=? WHERE id=?',body.status,String(body.id)).run();return json({ok:true});}
+    if(M==='DELETE'){const i=String(body.id);await db.batch(['backups','members'].map(t=>q(`DELETE FROM ${t} WHERE fund=?`,i)).concat(q('DELETE FROM funds WHERE id=?',i)));return json({ok:true});}}
+  if(P[0]==='fund'&&P[1]){
+    const id=P[1],row=await q('SELECT f.*,m.manager,m.participant,m.amounts,m.names FROM members m JOIN funds f ON f.id=m.fund WHERE m.fund=? AND m.ukey=?',id,u.ukey).first();
+    if(!row)throw new E(404,'הקופה לא נמצאה.');if(row.status!=='active')throw new E(403,row.status==='pending'?'הקופה ממתינה לאישור המנהל הכללי.':'הקופה חסומה. פנה למנהל הכללי.');
+    const me={email:u.ukey,manager:!!row.manager,participant:row.participant,amounts:!!row.amounts,names:!!row.names},pub=(d,v)=>json({data:view(d,me),version:v,me:{...me,email:u.email}});
+    const boss=()=>{if(!me.manager)throw new E(403,'רק מנהל המשפחה יכול לעשות את זה.');};
+    const save=(d,v)=>q('UPDATE funds SET data=?,name=?,version=version+1,updated=? WHERE id=? AND version=?',JSON.stringify(d),d.fundName||row.name,Date.now(),id,v);
+    const keep=async()=>{const l=await q('SELECT MAX(ts) t FROM backups WHERE fund=?',id).first();if(!l.t||Date.now()-l.t>6e5)await db.batch([q('INSERT OR IGNORE INTO backups VALUES(?,?,?)',id,Date.now(),row.data),q('DELETE FROM backups WHERE fund=? AND ts NOT IN(SELECT ts FROM backups WHERE fund=? ORDER BY ts DESC LIMIT 40)',id,id)]);};
+    if(!P[2]&&M==='GET'){const same=url.searchParams.get('v');const sig=`${row.version}.${+me.manager}${+me.amounts}${+me.names}.${me.participant||''}`;if(same===sig)return json({same:true});const r=await pub(clean(JSON.parse(row.data)),row.version).json();return json({...r,sig});}
+    if(!P[2]&&M==='PUT'){boss();if(row.version!==body.version)return json({error:'conflict',data:clean(JSON.parse(row.data)),version:row.version},409);const d=clean(body.data);await keep();const r=await save(d,row.version).run();if(!r.meta.changes){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();return json({error:'conflict',data:clean(JSON.parse(f.data)),version:f.version},409);}return json({ok:true,version:row.version+1});}
+    if(P[2]==='mine'&&M==='POST'){
+      await keep();for(let i=0;i<6;i++){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();let d=clean(JSON.parse(f.data));
+        if('amount'in body){const a=Number(body.amount);if(!Number.isFinite(a)||a<0||a>1e6)throw new E(400,'הסכום לא תקין.');try{d=deposit(d,me.participant,a,curLabel());}catch(e){throw new E(400,e.message);}}
+        if('emoji'in body){const p=d.participants.find(x=>x.id===me.participant);if(p)p.emoji=body.emoji;d=clean(d);}
+        if((await save(d,f.version).run()).meta.changes)return pub(d,f.version+1);}
+      throw new E(503,'יש עומס, נסה שוב.');}
+    if(P[2]==='members'){boss();
+      const list=async()=>json({members:(await q("SELECT m.email,m.manager,m.participant,m.amounts,m.names,u.seen,u.name FROM members m LEFT JOIN users u ON u.ukey=m.ukey WHERE m.fund=? ORDER BY m.manager DESC,m.email",id).all()).results});
+      if(M==='GET')return list();
+      const k=ukey(body.email);if(!k)throw new E(400,'כתובת המייל לא תקינה.');
+      const cur=await q('SELECT * FROM members WHERE fund=? AND ukey=?',id,k).first();
+      const last=async()=>{if(cur?.manager&&(await q('SELECT COUNT(*) n FROM members WHERE fund=? AND manager=1',id).first()).n<2)throw new E(400,'חייב להישאר לפחות מנהל אחד בקופה.');};
+      if(M==='PUT'){const ps=clean(JSON.parse(row.data)).participants;const pid=ps.some(p=>p.id===body.participant)?body.participant:null,mg=body.manager?1:0,am=body.amounts?1:0;if(!mg)await last();if(!cur&&(await q('SELECT COUNT(*) n FROM members WHERE fund=?',id).first()).n>=150)throw new E(400,'יש יותר מדי משתמשים.');
+        await q('INSERT INTO members VALUES(?,?,?,?,?,?,?) ON CONFLICT(fund,ukey) DO UPDATE SET manager=excluded.manager,participant=excluded.participant,amounts=excluded.amounts,names=excluded.names',id,k,String(body.email).trim().toLowerCase(),mg,pid,am,am&&body.names?1:0).run();return list();}
+      if(M==='DELETE'){await last();await q('DELETE FROM members WHERE fund=? AND ukey=?',id,k).run();return list();}}
+    if(P[2]==='backups'&&M==='GET'){boss();if(P[3]){const b=await q('SELECT data FROM backups WHERE fund=? AND ts=?',id,+P[3]).first();if(!b)throw new E(404,'הגיבוי לא נמצא.');return json({data:clean(JSON.parse(b.data))});}return json({backups:(await q('SELECT ts FROM backups WHERE fund=? ORDER BY ts DESC',id).all()).results});}
+  }
+  throw new E(404,'לא נמצא.');}
+const SEC={'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','strict-transport-security':'max-age=31536000','content-security-policy':"default-src 'self';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline';img-src 'self' data:;font-src 'self' data:;connect-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'self'",'x-robots-tag':'noindex'};
+export default{async fetch(req,env){const url=new URL(req.url);let r;
+  try{r=url.pathname.startsWith('/api/')?await api(req,env,url):await env.ASSETS.fetch(req);}
+  catch(e){if(!e.status)console.error(e);r=json({error:e.status?e.message:'משהו השתבש, נסה שוב.'},e.status||500);}
+  r=new Response(r.body,r);for(const k in SEC)r.headers.set(k,SEC[k]);return r;}};

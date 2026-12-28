@@ -1,0 +1,16 @@
+{
+ "name": "together-to-joy",
+ "version": "1.0.0",
+ "description": "קופת חיסכון משפחתית לחתונות",
+ "scripts": {
+  "build": "python3 build.py",
+  "test": "node test/api.mjs"
+ },
+ "dependencies": {
+  "@fontsource/rubik": "^6.0.0",
+  "lucide-static": "^1.96.0",
+  "wrangler": "^4.177.0",
+  "xlsx": "^0.18.5"
+ },
+ "private": true
+}

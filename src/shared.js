@@ -25,7 +25,7 @@ export function view(state,me){
   if(me.manager)return state;
   const s=structuredClone(state),mine=s.participants.find(p=>p.id===me.participant)||null;
   if(me.amounts&&me.names)return s;
-  s.changelog=[];s.archive=s.archive.map(({detail,...a})=>a);s.history.forEach(h=>h.note='');
+  s.changelog=[];s.archive=s.archive.map(({detail,...a})=>me.amounts?a:{...a,participants:0});s.history.forEach(h=>h.note='');
   const others=s.participants.filter(p=>p!==mine);let groups;
   if(me.amounts){groups=others.map(p=>({p,k:hash(me.email+'|'+p.id)})).sort((a,b)=>a.k-b.k||(a.p.id<b.p.id?-1:1)).map(({p},i)=>({ids:[p.id],id:'x'+(i+1),name:'משתתף '+(i+1),target:p.target}));}
   else groups=others.length?[{ids:others.map(p=>p.id),id:'rest',name:'שאר המשפחה',target:others.reduce((a,p)=>a+p.target,0)}]:[];

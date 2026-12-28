@@ -25,13 +25,16 @@ function status(t,c=''){const e=$('saveState');e.textContent=t;e.className=c;}
 function saveToStorage(){if(!fund||preview||currentPerm!=='admin')return;if(eq(state,base)){if(!saving){clearTimeout(saveT);status('');}return;}status('שומר…');clearTimeout(saveT);saveT=setTimeout(push,700);}
 async function push(){
   if(saving||!fund||preview)return;const sent=clean(state);if(eq(sent,base)){status('');return;}saving=true;let again=0;
-  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';status('נשמר ✓','ok');setTimeout(()=>{if($('saveState').textContent==='נשמר ✓')status('')},2500);}
+  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';cheerOn(r.cheer);status('נשמר ✓','ok');setTimeout(()=>{if($('saveState').textContent==='נשמר ✓')status('')},2500);}
   catch(e){if(e.conflict){adopt(e.conflict.data,e.conflict.version);again=50;}else if(e.offline){status('אין חיבור, ננסה שוב','bad');again=5000;}else{status('לא נשמר','bad');fail(e);}}
   saving=false;if(again)setTimeout(push,again);else if(!eq(clean(state),base))saveToStorage();}
 function adopt(data,version){const old=base;state=clean(merge(old,clean(state),data));base=data;fund.version=version;refreshAll();}
 async function pull(){if(!fund||preview||saving||saveT&&!eq(clean(state),base)||document.hidden||session.demo)return;
   try{const r=await api('GET',`fund/${fund.id}?v=${encodeURIComponent(fund.sig||'')}`);if(r.same||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return;setFund(r);refreshAll();}catch(e){if(e.status===403||e.status===404)location.reload();}}
-function setFund(r){fund={...fund,version:r.version,me:r.me,sig:r.sig};base=clean(r.data);state=clean(r.data);currentPerm=r.me.manager?'admin':'member';}
+// החגיגה כשמגיעים ליעד: השרת זוכר לכל אדם אם כבר ראה
+let cheered='';
+function cheerOn(v){if(!v)cheered='';fund.cheer=!!v;party();}
+function setFund(r){if(!r.cheer)cheered='';fund={...fund,version:r.version,me:r.me,sig:r.sig,cheer:!!r.cheer};base=clean(r.data);state=clean(r.data);currentPerm=r.me.manager?'admin':'member';}
 
 const G='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.07H2.18a11 11 0 0 0 0 9.86l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A11 11 0 0 0 2.18 7.07l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38z"/></svg>';
 async function signIn(b){if(window.DEMO_ONLY){roles();return;}b.disabled=true;try{const r=await api('POST','start',{});if(!r.clientId){landing('הכניסה עם Google עוד לא הופעלה באתר.');return;}
@@ -48,10 +51,11 @@ const saveDemo=()=>LS.set('demo',JSON.stringify(demo));
 function loadDemo(){if(demo)return;try{const d=JSON.parse(LS.get('demo')||'null');if(d?.users?.length&&d.data)demo={...d,data:clean(d.data)};}catch(e){}if(!demo)newDemo();}
 function startDemo(email='manager@example.com'){loadDemo();const u=demo.users.find(x=>x.email===email);if(!u){roles();return;}u.seen=Date.now();demo.me=email;saveDemo();const p=demo.data.participants.find(x=>x.id===u.participant);session={demo:1,name:p?rawName(p):email,email,owner:email==='manager@example.com',profile:{},funds:[]};enter('demo');}
 async function demoApi(...a){const r=await demoDo(...a);if(a[0]!=='GET')saveDemo();return r;}
-async function demoDo(M,p,b){const c=x=>structuredClone(x),D=demo,U=D.users.find(u=>u.email===D.me)||{},me={email:D.me,manager:!!U.manager,participant:U.participant,amounts:!!U.amounts,names:!!U.names,total:!!U.manager||!!U.amounts||U.total!==false},F=()=>({data:view(c(D.data),me),version:D.v,me,sig:''+D.v});p=p.split('?')[0].split('/');if(p[0]==='admin'?!session.owner:p[0]==='fund'&&!me.manager&&(p[2]?p[2]!=='mine':M!=='GET'))throw Error('רק למנהל.');
+async function demoDo(M,p,b){const c=x=>structuredClone(x),D=demo,U=D.users.find(u=>u.email===D.me)||{},me={email:D.me,manager:!!U.manager,participant:U.participant,amounts:!!U.amounts,names:!!U.names,total:!!U.manager||!!U.amounts||U.total!==false},F=()=>({data:view(c(D.data),me),version:D.v,me,sig:''+D.v,cheer:reached(D.data)&&!U.cheer}),again=()=>{if(!reached(D.data))D.users.forEach(u=>u.cheer=0);};p=p.split('?')[0].split('/');if(p[0]==='admin'?!session.owner:p[0]==='fund'&&!me.manager&&(p[2]?!['mine','cheer'].includes(p[2]):M!=='GET'))throw Error('רק למנהל.');
   if(p[0]==='admin'){const f=D.funds.find(x=>x.id===b?.id);if(M==='POST')f.status=b.status;if(M==='DELETE')D.funds=D.funds.filter(x=>x!==f);return{funds:c(D.funds)};}
   if(p[0]==='me')return c(session);if(p[0]!=='fund')return{};
-  if(!p[2]){if(M==='PUT'){D.backups.unshift({ts:Date.now(),data:c(D.data)});D.backups.length=Math.min(20,D.backups.length);D.data=clean(b.data);D.v++;return{version:D.v};}if(autoFill(D.data)){D.v++;saveDemo();}return F();}
-  if(p[2]==='mine'){if('add'in b||'amount'in b)D.data=deposit(c(D.data),me.participant,'add'in b?{add:b.add}:'id'in b?b:b.amount,curLabel());else{D.data.participants.find(x=>x.id===me.participant).emoji=b.emoji;D.data=clean(D.data);}D.v++;return F();}
+  if(!p[2]){if(M==='PUT'){D.backups.unshift({ts:Date.now(),data:c(D.data)});D.backups.length=Math.min(20,D.backups.length);D.data=clean(b.data);D.v++;again();return{version:D.v,cheer:reached(D.data)&&!U.cheer};}if(autoFill(D.data)){D.v++;saveDemo();}return F();}
+  if(p[2]==='cheer'){U.cheer=1;return{};}
+  if(p[2]==='mine'){if('add'in b||'amount'in b)D.data=deposit(c(D.data),me.participant,'add'in b?{add:b.add}:'id'in b?b:b.amount,curLabel());else{D.data.participants.find(x=>x.id===me.participant).emoji=b.emoji;D.data=clean(D.data);}D.v++;again();return F();}
   if(p[2]==='members'){const i=D.users.findIndex(u=>u.email===b?.email);if(M==='PUT'){if(!/^\S+@\S+\.\S+$/.test(b.email))throw Error('כתובת המייל לא תקינה.');if(i>=0&&D.users[i].manager&&!b.manager&&D.users.filter(u=>u.manager).length<2)throw Error('חייב להישאר לפחות מנהל אחד בקופה.');const u={mail:1,...b,names:b.amounts&&b.names,total:!!(b.manager||b.amounts)||b.total!==false};i<0?D.users.push(u):D.users[i]=u;}if(M==='DELETE'){if(D.users[i].manager&&D.users.filter(u=>u.manager).length<2)throw Error('חייב להישאר לפחות מנהל אחד בקופה.');D.users.splice(i,1);}return{members:c(D.users)};}
   if(p[2]==='backups')return p[3]?{data:c(D.backups.find(x=>x.ts==p[3]).data)}:{backups:c(D.backups)};}

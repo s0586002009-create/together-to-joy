@@ -47,6 +47,8 @@ export function view(state,me){
   s.participants=[...(mine?[mine]:[]),...groups.map((g,i)=>({...blank(g),color:g.id==='rest'?'#64748b':PAL.filter(c=>c!==mine?.color)[i%(PAL.length-1)]}))];
   s.history=s.history.map(h=>{const v={};if(mine)v[mine.id]=h.vals[mine.id]||0;groups.forEach(g=>v[g.id]=g.ids.reduce((a,i)=>a+(h.vals[i]||0),0));return{...h,vals:v,items:mineItems(h)};});
   return s;}
+// הגיעו ליעד המשפחתי
+export const reached=s=>s.goal>0&&s.history.reduce((a,h)=>a+Object.values(h.vals).reduce((x,y)=>x+y,0),0)>=s.goal;
 const newLog=(id,ts,msg)=>({ts,id,msg,date:new Date(ts).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem'})});
 // הפקדה עצמית לחודש הנוכחי. op: {add:סכום} עוד הפקדה, {id,amount} תיקון (0 מוחק), או מספר שמחליף הכול
 export function deposit(state,pid,op,label){

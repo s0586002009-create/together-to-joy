@@ -58,6 +58,7 @@ table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:
 #gate{position:fixed;inset:0;z-index:50;background:var(--b);overflow:auto;display:flex;padding:16px}.gc{margin:auto;width:100%;max-width:430px;background:#fff;border-radius:24px;padding:30px 26px}.gc .logo{font-size:23px}.gc h1{margin:26px 0 8px;font-size:28px}
 .gbtn{background:#fff;color:var(--ink);border:2px solid #d9c3ac}.gbtn:hover{background:var(--soft)}.err{background:#fdeceb;color:#8c1d18;border-radius:12px;padding:12px 14px;margin:14px 0;font-size:15px}
 .dlg{position:fixed;inset:0;z-index:95;background:rgba(59,36,21,.55);display:flex;align-items:flex-end;justify-content:center}.dlg>div{background:#fff;width:100%;max-width:460px;border-radius:22px 22px 0 0;padding:26px 24px 28px}.dlg p{margin:8px 0 22px;white-space:pre-line;color:var(--mu)}.dlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.party{position:fixed;inset:0;z-index:97;background:var(--b);color:var(--c);display:flex;align-items:flex-end;justify-content:center;text-align:center;animation:pin .35s}.party canvas{position:absolute;inset:0;width:100%;height:100%}.party>div{position:relative;padding:0 24px max(8vh,40px);animation:pin .8s .9s backwards}.party h2{font-size:clamp(34px,9.5vw,58px);line-height:1.2}.party p{margin-top:12px;font-size:22px}.party .btn{margin:30px auto 0;background:var(--o);color:var(--ink)}.party .btn:hover{background:#efbd90}.party :focus-visible{outline-color:var(--c)}@keyframes pin{from{opacity:0}}@media(prefers-reduced-motion:reduce){.party,.party>div{animation:none}}
 #toast{position:fixed;bottom:24px;left:50%;transform:translate(-50%,120px);z-index:99;background:var(--ink);color:#fff;border-radius:14px;padding:6px 18px;min-height:52px;display:flex;align-items:center;gap:18px;font-size:16px;transition:transform .2s;max-width:calc(100vw - 32px);width:max-content;visibility:hidden}#toast.show{transform:translate(-50%,0);visibility:visible}#toast button{border:0;background:none;color:var(--o);font-weight:700;min-height:44px}
 #previewBar{display:none;position:sticky;top:0;z-index:40;background:var(--ink);color:#fff;padding:8px 24px;align-items:center;justify-content:space-between;gap:12px;font-size:15px}#previewBar button{border:0;border-radius:10px;background:#fff;color:var(--ink);font-weight:700;padding:8px 14px;min-height:44px;white-space:nowrap}
 #saveState{font-size:14px;color:var(--mu)}#saveState:empty{display:none}.fix{position:fixed;bottom:10px;inset-inline-start:16px;z-index:30;background:#fff;border-radius:8px;padding:2px 8px;box-shadow:0 1px 6px rgba(59,36,21,.2)}#saveState.bad{background:#b3261e;color:#fff}
@@ -75,6 +76,7 @@ nav.main{display:flex;flex-wrap:wrap;gap:28px;align-items:center}nav.main button
 .sees{border:0;margin:18px 0 0;padding:0;min-width:0}.sees legend{font-size:15px;padding:0;margin-bottom:4px}.see{align-items:flex-start;padding:9px 0}.see input{margin-top:3px}.see b{font-weight:500}.see span span{display:block}.see.sub{margin-inline-start:34px}.see:has(:disabled){cursor:default}.see.sub:has(:disabled){opacity:.55}
 .mr{align-items:flex-start!important;padding:14px 0!important}.mr>span:first-child{flex:1;padding-top:12px}.mr>span:first-child>span,.mr>span:first-child>b,.mr>span:first-child>button{display:block;font-weight:400}.mr [hidden]{display:none!important}.deps .dep{display:block;width:150px}.dep+.dep{margin-top:10px}.dep>.mu{display:block;margin-top:3px}.mr .deps{flex:none}
 .miss{font:700 clamp(44px,14vw,60px)/1.1 var(--ser);margin-top:2px;white-space:nowrap}.pace{font-size:19px;line-height:1.5;margin-top:18px}.adds .money{width:132px;min-height:50px;border:2px solid var(--b);background:#fff}.adds th{white-space:normal;vertical-align:bottom;line-height:1.3}#addY{font-size:21px}
+body:has(.party) #toast{visibility:hidden}
 .i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 nav.main button{display:flex;align-items:center;gap:8px}.go>span,.lines .ic{display:flex;align-items:center;gap:14px}.go .i,.qa>.i,.lines .ic>.i{color:var(--b)}.link.ic{display:inline-flex;align-items:center;gap:8px}.link .i{width:19px;height:19px}
 .land{overflow-x:clip}.land h2{font-size:clamp(28px,7.5vw,44px);line-height:1.15;text-wrap:balance}
@@ -160,6 +162,8 @@ function view(state,me){
   s.participants=[...(mine?[mine]:[]),...groups.map((g,i)=>({...blank(g),color:g.id==='rest'?'#64748b':PAL.filter(c=>c!==mine?.color)[i%(PAL.length-1)]}))];
   s.history=s.history.map(h=>{const v={};if(mine)v[mine.id]=h.vals[mine.id]||0;groups.forEach(g=>v[g.id]=g.ids.reduce((a,i)=>a+(h.vals[i]||0),0));return{...h,vals:v,items:mineItems(h)};});
   return s;}
+// הגיעו ליעד המשפחתי
+const reached=s=>s.goal>0&&s.history.reduce((a,h)=>a+Object.values(h.vals).reduce((x,y)=>x+y,0),0)>=s.goal;
 const newLog=(id,ts,msg)=>({ts,id,msg,date:new Date(ts).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem'})});
 // הפקדה עצמית לחודש הנוכחי. op: {add:סכום} עוד הפקדה, {id,amount} תיקון (0 מוחק), או מספר שמחליף הכול
 function deposit(state,pid,op,label){
@@ -211,13 +215,16 @@ function status(t,c=''){const e=$('saveState');e.textContent=t;e.className=c;}
 function saveToStorage(){if(!fund||preview||currentPerm!=='admin')return;if(eq(state,base)){if(!saving){clearTimeout(saveT);status('');}return;}status('שומר…');clearTimeout(saveT);saveT=setTimeout(push,700);}
 async function push(){
   if(saving||!fund||preview)return;const sent=clean(state);if(eq(sent,base)){status('');return;}saving=true;let again=0;
-  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';status('נשמר ✓','ok');setTimeout(()=>{if($('saveState').textContent==='נשמר ✓')status('')},2500);}
+  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';cheerOn(r.cheer);status('נשמר ✓','ok');setTimeout(()=>{if($('saveState').textContent==='נשמר ✓')status('')},2500);}
   catch(e){if(e.conflict){adopt(e.conflict.data,e.conflict.version);again=50;}else if(e.offline){status('אין חיבור, ננסה שוב','bad');again=5000;}else{status('לא נשמר','bad');fail(e);}}
   saving=false;if(again)setTimeout(push,again);else if(!eq(clean(state),base))saveToStorage();}
 function adopt(data,version){const old=base;state=clean(merge(old,clean(state),data));base=data;fund.version=version;refreshAll();}
 async function pull(){if(!fund||preview||saving||saveT&&!eq(clean(state),base)||document.hidden||session.demo)return;
   try{const r=await api('GET',`fund/${fund.id}?v=${encodeURIComponent(fund.sig||'')}`);if(r.same||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return;setFund(r);refreshAll();}catch(e){if(e.status===403||e.status===404)location.reload();}}
-function setFund(r){fund={...fund,version:r.version,me:r.me,sig:r.sig};base=clean(r.data);state=clean(r.data);currentPerm=r.me.manager?'admin':'member';}
+// החגיגה כשמגיעים ליעד: השרת זוכר לכל אדם אם כבר ראה
+let cheered='';
+function cheerOn(v){if(!v)cheered='';fund.cheer=!!v;party();}
+function setFund(r){if(!r.cheer)cheered='';fund={...fund,version:r.version,me:r.me,sig:r.sig,cheer:!!r.cheer};base=clean(r.data);state=clean(r.data);currentPerm=r.me.manager?'admin':'member';}
 
 const G='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.07H2.18a11 11 0 0 0 0 9.86l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A11 11 0 0 0 2.18 7.07l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38z"/></svg>';
 async function signIn(b){if(window.DEMO_ONLY){roles();return;}b.disabled=true;try{const r=await api('POST','start',{});if(!r.clientId){landing('הכניסה עם Google עוד לא הופעלה באתר.');return;}
@@ -234,11 +241,12 @@ const saveDemo=()=>LS.set('demo',JSON.stringify(demo));
 function loadDemo(){if(demo)return;try{const d=JSON.parse(LS.get('demo')||'null');if(d?.users?.length&&d.data)demo={...d,data:clean(d.data)};}catch(e){}if(!demo)newDemo();}
 function startDemo(email='manager@example.com'){loadDemo();const u=demo.users.find(x=>x.email===email);if(!u){roles();return;}u.seen=Date.now();demo.me=email;saveDemo();const p=demo.data.participants.find(x=>x.id===u.participant);session={demo:1,name:p?rawName(p):email,email,owner:email==='manager@example.com',profile:{},funds:[]};enter('demo');}
 async function demoApi(...a){const r=await demoDo(...a);if(a[0]!=='GET')saveDemo();return r;}
-async function demoDo(M,p,b){const c=x=>structuredClone(x),D=demo,U=D.users.find(u=>u.email===D.me)||{},me={email:D.me,manager:!!U.manager,participant:U.participant,amounts:!!U.amounts,names:!!U.names,total:!!U.manager||!!U.amounts||U.total!==false},F=()=>({data:view(c(D.data),me),version:D.v,me,sig:''+D.v});p=p.split('?')[0].split('/');if(p[0]==='admin'?!session.owner:p[0]==='fund'&&!me.manager&&(p[2]?p[2]!=='mine':M!=='GET'))throw Error('רק למנהל.');
+async function demoDo(M,p,b){const c=x=>structuredClone(x),D=demo,U=D.users.find(u=>u.email===D.me)||{},me={email:D.me,manager:!!U.manager,participant:U.participant,amounts:!!U.amounts,names:!!U.names,total:!!U.manager||!!U.amounts||U.total!==false},F=()=>({data:view(c(D.data),me),version:D.v,me,sig:''+D.v,cheer:reached(D.data)&&!U.cheer}),again=()=>{if(!reached(D.data))D.users.forEach(u=>u.cheer=0);};p=p.split('?')[0].split('/');if(p[0]==='admin'?!session.owner:p[0]==='fund'&&!me.manager&&(p[2]?!['mine','cheer'].includes(p[2]):M!=='GET'))throw Error('רק למנהל.');
   if(p[0]==='admin'){const f=D.funds.find(x=>x.id===b?.id);if(M==='POST')f.status=b.status;if(M==='DELETE')D.funds=D.funds.filter(x=>x!==f);return{funds:c(D.funds)};}
   if(p[0]==='me')return c(session);if(p[0]!=='fund')return{};
-  if(!p[2]){if(M==='PUT'){D.backups.unshift({ts:Date.now(),data:c(D.data)});D.backups.length=Math.min(20,D.backups.length);D.data=clean(b.data);D.v++;return{version:D.v};}if(autoFill(D.data)){D.v++;saveDemo();}return F();}
-  if(p[2]==='mine'){if('add'in b||'amount'in b)D.data=deposit(c(D.data),me.participant,'add'in b?{add:b.add}:'id'in b?b:b.amount,curLabel());else{D.data.participants.find(x=>x.id===me.participant).emoji=b.emoji;D.data=clean(D.data);}D.v++;return F();}
+  if(!p[2]){if(M==='PUT'){D.backups.unshift({ts:Date.now(),data:c(D.data)});D.backups.length=Math.min(20,D.backups.length);D.data=clean(b.data);D.v++;again();return{version:D.v,cheer:reached(D.data)&&!U.cheer};}if(autoFill(D.data)){D.v++;saveDemo();}return F();}
+  if(p[2]==='cheer'){U.cheer=1;return{};}
+  if(p[2]==='mine'){if('add'in b||'amount'in b)D.data=deposit(c(D.data),me.participant,'add'in b?{add:b.add}:'id'in b?b:b.amount,curLabel());else{D.data.participants.find(x=>x.id===me.participant).emoji=b.emoji;D.data=clean(D.data);}D.v++;again();return F();}
   if(p[2]==='members'){const i=D.users.findIndex(u=>u.email===b?.email);if(M==='PUT'){if(!/^\S+@\S+\.\S+$/.test(b.email))throw Error('כתובת המייל לא תקינה.');if(i>=0&&D.users[i].manager&&!b.manager&&D.users.filter(u=>u.manager).length<2)throw Error('חייב להישאר לפחות מנהל אחד בקופה.');const u={mail:1,...b,names:b.amounts&&b.names,total:!!(b.manager||b.amounts)||b.total!==false};i<0?D.users.push(u):D.users[i]=u;}if(M==='DELETE'){if(D.users[i].manager&&D.users.filter(u=>u.manager).length<2)throw Error('חייב להישאר לפחות מנהל אחד בקופה.');D.users.splice(i,1);}return{members:c(D.users)};}
   if(p[2]==='backups')return p[3]?{data:c(D.backups.find(x=>x.ts==p[3]).data)}:{backups:c(D.backups)};}
 
@@ -300,11 +308,18 @@ function toggle(v){still=v??!still;label();run=Math.random();loop(run);}
 // במסך הבית: היריעה נארגת עד האחוז שנאסף. כשנוספת הפקדה, נוספים רק הריבועים החדשים
 function home(){const v=$('wvH');if(!v)return;const to=cl(v.dataset.p/100),from=shown,s=now();shown=to;
   const f=()=>{if(!v.isConnected)return;const e=still||from===to?1:ease(cl((now()-s)/1600)),[c,w,h]=fit(v),q=Math.min(w-34,h*1.8);hupa(c,{cx:w/2,w:q,top:3,h:h-6,t:1.2,k:1,cloth:from+(to-from)*e});if(e<1)requestAnimationFrame(f);};f();}
+// הגיעו ליעד: היריעה נסגרת, ונושרים ריבועים וחוטים בשני הצבעים
+function party(v){const s=now(),n=innerWidth>900?190:110,R=Math.random,bits=Array.from({length:n},(_,i)=>({x:R(),d:1.3+R()*2.2,v:.2+R()*.16,z:7+R()*8,a:R()*6,r:(R()-.5)*5,w:R()*6,th:i%3===0,c:i%2?C:P}));
+  const f=()=>{if(!v.isConnected)return;const el=still?99:(now()-s)/1000,[c,w,h]=fit(v),q=Math.min(w*.72,h*.5,460);hupa(c,{cx:w/2,w:q,top:h*.1,h:Math.min(q*.86,h*.42),t:still?1.2:el,k:1,cloth:still?1:.45+.55*ease(cl(el/1.7))});
+    if(!still)for(const b of bits){const t=el-b.d;if(t<0)continue;const y=-20+t*b.v*h;if(y>h+30)continue;c.save();c.translate(b.x*w+sin(t*1.7+b.w)*22,y);c.rotate(b.a+t*b.r);
+      if(b.th){c.beginPath();c.moveTo(-b.z*1.3,0);c.bezierCurveTo(-b.z*.4,-b.z*.8,b.z*.4,b.z*.8,b.z*1.3,0);c.lineWidth=2.6;c.lineCap='round';c.strokeStyle=b.c;c.stroke();}
+      else{c.scale(1,.35+.65*Math.abs(sin(t*2.6+b.w)));c.fillStyle=b.c;c.fillRect(-b.z/2,-b.z/2,b.z,b.z);}c.restore();}
+    if(!still)requestAnimationFrame(f);};f();}
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>toggle(e.matches));
 addEventListener('scroll',()=>{if(still)draw();if(!born)dream();},{passive:true});
 addEventListener('resize',()=>{if(still)draw();home();if(born)dream();});
 addEventListener('pointermove',e=>{const a=$('wvA');if(!a)return;ptr.x=e.clientX;ptr.y=e.clientY-a.getBoundingClientRect().top;ptr.k=1;},{passive:true});
-return{start,toggle,home,dream};
+return{start,toggle,home,dream,party};
 })();
 
 // ═══ המסכים. כל מסך הוא פונקציה שמחזירה HTML; go() עובר ביניהם ═══
@@ -335,7 +350,13 @@ function go(p,a=null,mode='push'){if(BOSS.includes(p)&&!boss())p='home';page=p;a
 addEventListener('popstate',e=>{if(!fund)return;if(e.state?.p){page=BOSS.includes(e.state.p)&&!boss()?'home':e.state.p;arg=e.state.a;render();}});
 function render(){if(!fund)return;const f=PAGES[page](),h=page==='home';const nav=navHtml();
   $('app').innerHTML=h?f:`<header class="head">${logo()}${nav}</header><div class="top ${page==='months'?'wide':''}">${page==='setup'?'':`<button class="back ${['months','stats','settings'].includes(page)?'ph':''}" aria-label="חזרה" onclick="go(PARENT[page]||'home')">${BACK}</button>`}<h1>${TITLE[page]}</h1></div><main class="page ${page==='months'?'wide':''}">${f}</main>`;
-  if(h)Weave.home();if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();}
+  if(h){Weave.home();party();}if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();}
+// פעם אחת לכל אדם, בכניסה הראשונה אחרי שהגיעו ליעד. מי שרואה רק את שלו לא רואה את הסכום
+function party(){if(!fund?.cheer||preview||page!=='home'||cheered===fund.id||document.querySelector('.party'))return;cheered=fund.id;fund.cheer=false;
+  const e=document.createElement('div'),back=document.activeElement;e.className='party';e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');e.setAttribute('aria-labelledby','ptT');
+  e.innerHTML=`<canvas aria-hidden="true"></canvas><div><h2 id="ptT">מזל טוב!<br>${solo()?'המשפחה הגיעה ליעד':'הגעתם ליעד'}</h2>${solo()?'':`<p>${nis(state.goal)}, ביחד.</p>`}<button class="btn">סגירה</button></div>`;
+  const end=()=>{e.remove();removeEventListener('keydown',key);back?.isConnected&&back.focus?.({preventScroll:true});},key=x=>{if(x.key==='Escape')end();if(x.key==='Tab')x.preventDefault();};
+  e.onclick=end;addEventListener('keydown',key);document.body.append(e);e.querySelector('button').focus({preventScroll:true});Weave.party(e.querySelector('canvas'));api('POST',`fund/${fund.id}/cheer`,{}).catch(()=>{});}
 function navHtml(){const t={home:'בית',months:'כל החודשים',stats:'התקדמות',settings:'הגדרות'};let on=page;while(PARENT[on])on=PARENT[on];return `<nav class="main">${Object.entries(t).map(([k,v])=>`<button class="${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="go('${k}')">${I(NAVI[k])}${v}</button>`).join('')}</nav>`;}
 // לא מציירים מחדש כשמישהו באמצע הקלדה
 function refreshAll(){state=clean(state);saveToStorage();if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)&&$('app').contains(document.activeElement))return;render();}
@@ -477,7 +498,7 @@ function setAuto(id,on){const p=state.participants.find(x=>x.id===id);if(on&&!(p
 function addP(){const id='p'+Date.now()+Math.random().toString(36).slice(2,6);openP=id;change('נוסף משתתף',()=>{state.participants.push({id});});const i=state.participants.length-1;$('husbandName'+i)?.focus();}
 async function removeP(id){const p=state.participants.find(x=>x.id===id),t=totalOf(p);if(t&&!await ask('להסיר את '+rawName(p)+'?',`יימחקו גם ההפקדות שלהם בסך ${nis(t)}, והסכום הכולל יקטן.`,'הסרה',true))return;change(`הוסר: ${rawName(p)} (${nis(t)})`,()=>{state.participants=state.participants.filter(x=>x.id!==id);});}
 function splitGap(){const n=state.participants.length,gap=state.goal-state.participants.reduce((a,p)=>a+p.target,0);change('היעדים האישיים חולקו מחדש',()=>state.participants.forEach((p,i)=>p.target+=Math.floor(gap/n)+(i<gap%n?1:0)));}
-function pWhere(){return fld('אצל מי הכסף נמצא?',txi('wLoc',state.savingsLocation,"setF('savingsLocation',this.value)",'placeholder="למשל: גמ״ח המשפחה, בהוראת קבע" maxlength="160"'))+`<section class="sec"><h2>ניהול הכסף דרך גמ״ח</h2><p>אחת הדרכים הטובות לנהל את כספי הקופה היא דרך גמ״ח משפחתי:</p>${listOf(GEMACH)}</section>`;}
+function pWhere(){return fld('אצל מי הכסף נמצא?',txi('wLoc',state.savingsLocation,"setF('savingsLocation',this.value)",'placeholder="למשל: גמ״ח המשפחה, בהוראת קבע" maxlength="160"'))+`<section class="sec"><h2>ניהול הכסף דרך גמ״ח</h2><p>אחת הדרכים הטובות לנהל את כספי הקופה היא דרך גמ״ח משפחתי או קהילתי:</p>${listOf(GEMACH)}</section>`;}
 
 // ═══ משתמשים ═══
 let users=null,openU='';
@@ -614,7 +635,7 @@ function landing(msg=''){fund=null;status('');$('previewBar').style.display='non
   <section class="dark"><div class="lsec two"><h2>הסוד: ההתלהבות מגדילה את הסכום</h2><div><p class="big">${SECRET}</p></div></div></section>
   <section class="lsec two"><h2>ערכי המיזם</h2>${listOf(VALUES)}</section>
   <section class="how"><h2>איך זה עובד</h2><div class="shots" tabindex="0" role="region" aria-label="צילומי מסך">${[['home','מסך הבית','כמה נצבר, כמה חסר, וכמה הפקדתם החודש.','מסך הבית עם החופה שנארגת לפי הסכום'],['month','הוספת הפקדה','ניתן להעתיק מהחודש הקודם או להתחיל ריק.','מסך רישום ההפקדות לכל המשפחה'],['stats','סטטיסטיקות','גרפים, תחזית ופירוט.','מסך ההתקדמות עם התחזית והגרף'],['anon','אנונימי','סכומים ללא שמות.','טבלת החודשים בלי שמות']].map(([n,t,x,a])=>`<figure>${shot(n,a)}<figcaption><b>${t}</b><span>${x}</span></figcaption></figure>`).join('')}</div></section>
-  <section class="lsec two"><h2>ניהול הכסף דרך גמ״ח</h2><div><p>אחת הדרכים הטובות לנהל את כספי הקופה היא דרך גמ״ח משפחתי:</p>${listOf(GEMACH)}</div></section>
+  <section class="lsec two"><h2>ניהול הכסף דרך גמ״ח</h2><div><p>אחת הדרכים הטובות לנהל את כספי הקופה היא דרך גמ״ח משפחתי או קהילתי:</p>${listOf(GEMACH)}</div></section>
   <section class="end2"><p class="fin">מפקידים יחד, שמחים יחד.</p><h2>התחל!</h2>${enterB()}<p class="sm">${window.DEMO_ONLY?'זה קובץ ניסיון עם נתוני הדגמה בלבד.':'מהחשבון שלך מגיעים לאתר רק השם וכתובת המייל. <a href="/privacy">מדיניות פרטיות</a>'}</p><button class="link" id="wvS" onclick="Weave.toggle()">עצירת תנועה</button></section></div>`;scrollTo(0,0);Weave.start();}
 // כניסת ניסיון: בוחרים משתמש לדוגמה ורואים את האתר בדיוק כמוהו
 function roles(){loadDemo();screen(`<h1>במי להיכנס?</h1><p class="mu">${window.DEMO_ONLY?'בקובץ הניסיון אין חיבור ל-Google. ':''}בחר משתמש לדוגמה, ותראה את האתר בדיוק כמו שהוא רואה אותו.</p><div class="lines" style="margin-top:14px">${demo.users.map((u,i)=>{if(u.participant&&demo.users.findIndex(x=>x.participant===u.participant)<i)return '';const p=demo.data.participants.find(x=>x.id===u.participant);return `<button onclick="startDemo(demo.users[${i}].email)"><span><b style="font-weight:500">${p?rawName(p):`<bdi>${txt(u.email)}</bdi>`}</b><br><span class="mu sm">${LEVEL[levelOf(u)]}</span></span>${CHEV}</button>`}).join('')}</div><div class="row" style="margin-top:14px"><button class="link" onclick="landing()">חזרה</button><button class="link" onclick="demo=null;LS.set('demo','');roles();showToast('נתוני ההדגמה חזרו להתחלה')">איפוס ההדגמה</button></div>`);}

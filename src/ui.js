@@ -26,7 +26,13 @@ function go(p,a=null,mode='push'){if(BOSS.includes(p)&&!boss())p='home';page=p;a
 addEventListener('popstate',e=>{if(!fund)return;if(e.state?.p){page=BOSS.includes(e.state.p)&&!boss()?'home':e.state.p;arg=e.state.a;render();}});
 function render(){if(!fund)return;const f=PAGES[page](),h=page==='home';const nav=navHtml();
   $('app').innerHTML=h?f:`<header class="head">${logo()}${nav}</header><div class="top ${page==='months'?'wide':''}">${page==='setup'?'':`<button class="back ${['months','stats','settings'].includes(page)?'ph':''}" aria-label="חזרה" onclick="go(PARENT[page]||'home')">${BACK}</button>`}<h1>${TITLE[page]}</h1></div><main class="page ${page==='months'?'wide':''}">${f}</main>`;
-  if(h)Weave.home();if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();}
+  if(h){Weave.home();party();}if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();}
+// פעם אחת לכל אדם, בכניסה הראשונה אחרי שהגיעו ליעד. מי שרואה רק את שלו לא רואה את הסכום
+function party(){if(!fund?.cheer||preview||page!=='home'||cheered===fund.id||document.querySelector('.party'))return;cheered=fund.id;fund.cheer=false;
+  const e=document.createElement('div'),back=document.activeElement;e.className='party';e.setAttribute('role','dialog');e.setAttribute('aria-modal','true');e.setAttribute('aria-labelledby','ptT');
+  e.innerHTML=`<canvas aria-hidden="true"></canvas><div><h2 id="ptT">מזל טוב!<br>${solo()?'המשפחה הגיעה ליעד':'הגעתם ליעד'}</h2>${solo()?'':`<p>${nis(state.goal)}, ביחד.</p>`}<button class="btn">סגירה</button></div>`;
+  const end=()=>{e.remove();removeEventListener('keydown',key);back?.isConnected&&back.focus?.({preventScroll:true});},key=x=>{if(x.key==='Escape')end();if(x.key==='Tab')x.preventDefault();};
+  e.onclick=end;addEventListener('keydown',key);document.body.append(e);e.querySelector('button').focus({preventScroll:true});Weave.party(e.querySelector('canvas'));api('POST',`fund/${fund.id}/cheer`,{}).catch(()=>{});}
 function navHtml(){const t={home:'בית',months:'כל החודשים',stats:'התקדמות',settings:'הגדרות'};let on=page;while(PARENT[on])on=PARENT[on];return `<nav class="main">${Object.entries(t).map(([k,v])=>`<button class="${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="go('${k}')">${I(NAVI[k])}${v}</button>`).join('')}</nav>`;}
 // לא מציירים מחדש כשמישהו באמצע הקלדה
 function refreshAll(){state=clean(state);saveToStorage();if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)&&$('app').contains(document.activeElement))return;render();}
@@ -168,7 +174,7 @@ function setAuto(id,on){const p=state.participants.find(x=>x.id===id);if(on&&!(p
 function addP(){const id='p'+Date.now()+Math.random().toString(36).slice(2,6);openP=id;change('נוסף משתתף',()=>{state.participants.push({id});});const i=state.participants.length-1;$('husbandName'+i)?.focus();}
 async function removeP(id){const p=state.participants.find(x=>x.id===id),t=totalOf(p);if(t&&!await ask('להסיר את '+rawName(p)+'?',`יימחקו גם ההפקדות שלהם בסך ${nis(t)}, והסכום הכולל יקטן.`,'הסרה',true))return;change(`הוסר: ${rawName(p)} (${nis(t)})`,()=>{state.participants=state.participants.filter(x=>x.id!==id);});}
 function splitGap(){const n=state.participants.length,gap=state.goal-state.participants.reduce((a,p)=>a+p.target,0);change('היעדים האישיים חולקו מחדש',()=>state.participants.forEach((p,i)=>p.target+=Math.floor(gap/n)+(i<gap%n?1:0)));}
-function pWhere(){return fld('אצל מי הכסף נמצא?',txi('wLoc',state.savingsLocation,"setF('savingsLocation',this.value)",'placeholder="למשל: גמ״ח המשפחה, בהוראת קבע" maxlength="160"'))+`<section class="sec"><h2>ניהול הכסף דרך גמ״ח</h2><p>אחת הדרכים הטובות לנהל את כספי הקופה היא דרך גמ״ח משפחתי:</p>${listOf(GEMACH)}</section>`;}
+function pWhere(){return fld('אצל מי הכסף נמצא?',txi('wLoc',state.savingsLocation,"setF('savingsLocation',this.value)",'placeholder="למשל: גמ״ח המשפחה, בהוראת קבע" maxlength="160"'))+`<section class="sec"><h2>ניהול הכסף דרך גמ״ח</h2><p>אחת הדרכים הטובות לנהל את כספי הקופה היא דרך גמ״ח משפחתי או קהילתי:</p>${listOf(GEMACH)}</section>`;}
 
 // ═══ משתמשים ═══
 let users=null,openU='';

@@ -8,7 +8,7 @@ const boss=()=>currentPerm==='admin';
 const mark=(line,dot,w=32)=>`<svg aria-hidden="true" width="${w}" height="${Math.round(w*.875)}" viewBox="0 0 32 28">{{LOGO}}</svg>`.replace('LINE',line).replace('DOT',dot);
 const I=n=>`<svg class="i" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const NAVI={home:'house',months:'calendar-days',stats:'chart-no-axes-column',settings:'settings'};
-const logo=(white)=>`<button class="logo" onclick="fund?go('home'):0">${mark(white?'#fff':'{{COLOR}}','{{DOT}}')}<span>{{NAME}}</span></button>`;
+const logo=(white)=>`<button class="logo" onclick="fund?go('home'):0">${mark(white?'#fdf6ec':'{{COLOR}}','{{DOT}}',38)}<span>{{NAME}}</span></button>`;
 const CHEV='<svg aria-hidden="true" width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 1 1 8l7 7"/></svg>',DOWN='<svg class="chev" aria-hidden="true" width="16" height="9" viewBox="0 0 16 9" fill="none" stroke="currentColor" stroke-width="2"><path d="m1 1 7 7 7-7"/></svg>',BACK='<svg aria-hidden="true" width="10" height="18" viewBox="0 0 10 18" fill="none" stroke="currentColor" stroke-width="2"><path d="m1 1 8 8-8 8"/></svg>';
 let toastT;
 function showToast(msg,undo){const t=$('toast');t.textContent=msg;if(undo){const b=document.createElement('button');b.textContent='ביטול';b.onclick=()=>{t.classList.remove('show');undo();};t.append(b);}t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),undo?6000:3200);}
@@ -25,7 +25,7 @@ function go(p,a=null,mode='push'){if(BOSS.includes(p)&&!boss())p='home';page=p;a
 addEventListener('popstate',e=>{if(!fund)return;if(e.state?.p){page=BOSS.includes(e.state.p)&&!boss()?'home':e.state.p;arg=e.state.a;render();}});
 function render(){if(!fund)return;const f=PAGES[page](),h=page==='home';const nav=navHtml();
   $('app').innerHTML=h?f:`<header class="head">${logo()}${nav}</header><div class="top ${page==='months'?'wide':''}">${page==='setup'?'':`<button class="back ${['months','stats','settings'].includes(page)?'ph':''}" aria-label="חזרה" onclick="go(PARENT[page]||'home')">${BACK}</button>`}<h1>${TITLE[page]}</h1></div><main class="page ${page==='months'?'wide':''}">${f}</main>`;
-  if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();}
+  if(h)Weave.home();if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();}
 function navHtml(){const t={home:'בית',months:'כל החודשים',stats:'התקדמות',settings:'הגדרות'};let on=page;while(PARENT[on])on=PARENT[on];return `<nav class="main">${Object.entries(t).map(([k,v])=>`<button class="${on===k?'on':''}" ${on===k?'aria-current="page"':''} onclick="go('${k}')">${I(NAVI[k])}${v}</button>`).join('')}</nav>`;}
 // לא מציירים מחדש כשמישהו באמצע הקלדה
 function refreshAll(){state=clean(state);saveToStorage();if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)&&$('app').contains(document.activeElement))return;render();}
@@ -57,7 +57,7 @@ function pHome(){const c=curLabel(),g=fundTotal(),p=pct(),h=state.history.find(x
   const late=boss()&&not.length&&split&&new Date().getDate()>=state.reminderDay;
   return `<div class="home"><section class="blue"><div class="row">${logo(1)}<button class="link ic ph" onclick="go('settings')">${I('settings')}הגדרות</button></div>
    <p class="cap">${g?'כבר יש לכם':'מתחילים לחסוך'}</p><h1 class="sum">${nis(g)}</h1>
-   <div class="bar" role="img" aria-label="${p} אחוז מהיעד"><i style="width:${Math.min(100,p)}%"></i></div>
+   <div class="hup" role="img" aria-label="${p} אחוז מהיעד"><canvas id="wvH" data-p="${Math.min(100,p)}"></canvas></div>
    <div class="end"><p>${line}</p><p>${p}% מתוך ${nis(state.goal)}</p></div></section>
   <main class="homeb">${navHtml()}<div class="ask">${askBox(c,h)}</div>
    ${split?`<div class="who ph">${paid.length?`<p><b>כבר הפקידו:</b> ${paid.map(shortName).join(', ')}</p>`:''}${not.length?`<p class="mu">עוד לא: ${not.map(shortName).join(', ')}</p>`:''}</div>

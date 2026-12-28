@@ -1,3 +1,4 @@
+import {PRIVACY} from './privacy.js';
 import {clean,view,deposit,curLabel,txt,EMOJI} from './shared.js';
 const DAY=864e5;
 class E extends Error{constructor(s,m){super(m);this.status=s;}}
@@ -77,6 +78,6 @@ async function api(req,env,url){
   throw new E(404,'לא נמצא.');}
 const SEC={'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','strict-transport-security':'max-age=31536000','content-security-policy':"default-src 'self';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline';img-src 'self' data:;font-src 'self' data:;connect-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'self'",'x-robots-tag':'noindex'};
 export default{async fetch(req,env){const url=new URL(req.url);let r;
-  try{r=url.pathname.startsWith('/api/')?await api(req,env,url):await env.ASSETS.fetch(req);}
+  try{r=url.pathname.startsWith('/api/')?await api(req,env,url):url.pathname==='/privacy'?new Response(PRIVACY,{headers:{'content-type':'text/html; charset=utf-8'}}):await env.ASSETS.fetch(req);}
   catch(e){if(!e.status)console.error(e);r=json({error:e.status?e.message:'משהו השתבש, נסה שוב.'},e.status||500);}
   r=new Response(r.body,r);for(const k in SEC)r.headers.set(k,SEC[k]);return r;}};

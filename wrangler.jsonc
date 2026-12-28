@@ -1,2 +1,2 @@
 {"name":"together-to-joy","main":"src/worker.js","compatibility_date":"2026-10-01","assets":{"directory":"public","binding":"ASSETS","run_worker_first":true},
- "d1_databases":[{"binding":"DB","database_name":"together-to-joy","database_id":"44febce3-e90c-4f39-b104-2df8119fc35e"}],"vars":{"GOOGLE_CLIENT_ID":""}}
+ "d1_databases":[{"binding":"DB","database_name":"together-to-joy","database_id":"44febce3-e90c-4f39-b104-2df8119fc35e"}],"vars":{"GOOGLE_CLIENT_ID":"833391687504-m7h085i3kpf9lpjds4mreabmkn21lh19.apps.googleusercontent.com"}}

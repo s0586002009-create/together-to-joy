@@ -45,11 +45,20 @@ try{
   await call(b,'POST',`fund/${id}/cheer`,{});ok(!(await G(b)).cheer&&(await G(x)).cheer&&(await G(mg)).cheer,'once per person');
   await set(50000);ok(!(await G(b)).cheer,'gone when below');await call(b,'POST',`fund/${id}/cheer`,{});await set(100);ok((await G(b)).cheer,'new goal, new cheer');await set(50000);
   ok((await call(own,'POST',`fund/${id}/cheer`,{})).s===404,'stranger cheer');await call(mg,'PUT',`fund/${id}/members`,{email:'x@gmail.com',participant:'p3',amounts:false,names:true,total:true});d=await G(mg);}
- {const G=async c=>(await call(c,'GET','fund/'+id)).j,T=(c,v)=>call(c,'POST',`fund/${id}/mine`,{target:v}),g0=(await G(mg)).data.goal,t0=(await G(b)).data.participants.find(p=>p.id==='p2').target;
+ {const G=async c=>(await call(c,'GET','fund/'+id)).j,T=(c,v)=>call(c,'POST',`fund/${id}/mine`,{target:v}),P=(r,i)=>r.data.participants.find(p=>p.id===i)?.target,put=async f=>{const m=await G(mg);f(m.data);return call(mg,'PUT','fund/'+id,{data:m.data,version:m.version});},m0=await G(mg),g0=m0.data.goal,t0=P(m0,'p2');
   ok((await T(b,t0)).s===400&&(await T(b,1)).s===400&&(await T(b,-5)).s===400&&(await T(b,'x')).s===400,'cannot lower own target');
-  ok((await T(b,t0+500)).s===200&&(await T(b,t0+900)).s===200,'raise own target');const m=await G(mg);ok(m.data.asks.length===1&&m.data.asks[0].from===t0&&m.data.asks[0].to===t0+900&&m.data.goal===g0,'manager told once, shared goal unchanged '+JSON.stringify(m.data.asks));
-  ok(!(await G(b)).data.asks.length&&!(await G(a)).data.asks.length&&!(await G(x)).data.asks.length,'only manager sees it');
-  ok((await T(x,99999)).s===200&&(await G(mg)).data.asks.length===2,'second couple');const m2=await G(mg);m2.data.asks=[];await call(mg,'PUT','fund/'+id,{data:m2.data,version:m2.version});ok(!(await G(mg)).data.asks.length,'handled');d=await G(mg);}
+  ok((await T(b,t0+500)).s===200&&(await T(b,t0+900)).s===200,'ask to raise');let m=await G(mg);ok(m.data.asks.length===1&&m.data.asks[0].from===t0&&m.data.asks[0].to===t0+900&&P(m,'p2')===t0&&m.data.goal===g0,'waits for manager '+JSON.stringify(m.data.asks));
+  const vb=await G(b);ok(P(vb,'p2')===t0+900&&vb.data.asks.length===1,'asker sees new target, pending');ok(!(await G(a)).data.asks.length&&P(await G(a),'p2')===t0,'others do not see it');
+  ok((await T(b,0)).s===200&&!(await G(mg)).data.asks.length&&P(await G(b),'p2')===t0,'asker cancels');
+  await T(b,t0+900);await put(s=>{s.asks=[];});ok(P(await G(b),'p2')===t0&&!(await G(b)).data.asks.length,'manager rejects');
+  await T(b,t0+900);await put(s=>{s.asks=[];s.participants.find(p=>p.id==='p2').target=t0+900;});ok(P(await G(b),'p2')===t0+900&&!(await G(b)).data.asks.length,'manager approves');
+  ok(!('todo'in(await G(b)).data)&&!('todo'in(await G(a)).data)&&!('todo'in(await G(x)).data)&&'todo'in(await G(mg)).data,'reminders only for manager');
+  // כסף שנשאר, והיסטוריה לפי הרשאות
+  await put(s=>{s.carry=7777;s.carryOf='חתונה א';s.archive=[{id:'w1',name:'חתונה א',collected:9999,left:7777,participants:4,months:3,detail:{participants:[{id:'p1',name:'סודי0'},{id:'p3',name:'סודי2'}],history:[{label:'מאי 25',vals:{p1:9000,p3:321}}]}}];});
+  await call(mg,'PUT',`fund/${id}/members`,{email:'x@gmail.com',participant:'p3',amounts:false,names:false,total:false});let vx=await G(x),js=JSON.stringify(vx);ok(vx.data.archive.length===1&&vx.data.archive[0].mine===321&&!/7777|9999|9000|סודי0/.test(js),'own-only history '+js.slice(0,300));
+  await call(mg,'PUT',`fund/${id}/members`,{email:'x@gmail.com',participant:'p3',amounts:false,names:false,total:true});vx=await G(x);js=JSON.stringify(vx.data.archive);ok(vx.data.archive[0].collected===9999&&vx.data.archive[0].mine===321&&!/9000|סודי/.test(js)&&vx.data.carry===7777,'total history');
+  const vb2=await G(b);ok(!/סודי0/.test(JSON.stringify(vb2.data.archive))&&vb2.data.archive[0].mine===0,'anonymous history');ok((await G(a)).data.archive[0].detail.history.length===1,'names history');
+  await put(s=>{const total=s.history.reduce((q,h)=>q+Object.values(h.vals).reduce((c,e)=>c+e,0),0);s.goal=total+7000;});ok((await G(mg)).cheer,'leftover counts toward the goal');await put(s=>{s.goal=g0;s.carry=0;s.archive=[];});d=await G(mg);}
  d.data.history.at(-1).locked=true;await call(mg,'PUT','fund/'+id,{data:d.data,version:d.version});ok((await call(a,'POST',`fund/${id}/mine`,{amount:5})).s===400,'locked');
  ok((await call(mg,'PUT',`fund/${id}/members`,{email:'bossone@gmail.com',manager:false})).s===400,'last manager');ok((await call(mg,'DELETE',`fund/${id}/members`,{email:'boss.one@gmail.com'})).s===400,'last manager del');
  ok((await call(a,'POST',`fund/${id}/mine`,{amount:5},{origin:'https://evil.com'})).s===403,'origin');

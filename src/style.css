@@ -68,3 +68,4 @@ nav.main{display:flex;flex-wrap:wrap;gap:28px;align-items:center}nav.main button
 .miss{font:700 clamp(44px,14vw,60px)/1.1 var(--ser);margin-top:2px;white-space:nowrap}.pace{font-size:19px;line-height:1.5;margin-top:18px}.adds .money{width:132px;min-height:50px;border:2px solid var(--b);background:#fff}.adds th{white-space:normal;vertical-align:bottom;line-height:1.3}#addY{font-size:21px}
 body:has(.party) #toast{visibility:hidden}
 .tell{margin-top:24px;padding:18px;border-radius:16px;background:var(--soft)}.tell .flx{margin-top:12px;gap:18px}.tell .btn{min-height:50px;padding:0 18px;font-size:16px}.tell p+p{margin-top:4px}.page .q .btn{min-height:60px}
+.tell .flx{align-items:center;gap:8px 18px}.tell .link{text-align:start}.in.later{width:auto;min-height:50px;font-size:16px;background-color:#fff;padding-block:6px}select.in.later{padding-left:36px;background-position:12px center}.page .tell{margin-top:16px}

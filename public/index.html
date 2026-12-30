@@ -64,10 +64,10 @@ table{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:
 #saveState{font-size:14px;color:var(--mu)}#saveState:empty{display:none}.fix{position:fixed;bottom:10px;inset-inline-start:16px;z-index:30;background:#fff;border-radius:8px;padding:2px 8px;box-shadow:0 1px 6px rgba(59,36,21,.2)}#saveState.bad{background:#b3261e;color:#fff}
 #printBox{position:fixed;inset:0;z-index:98;background:#fff;display:flex;flex-direction:column}#printBox iframe{flex:1;border:0}.pbar{display:flex;gap:10px;justify-content:center;padding:12px;background:var(--soft)}
 @media(min-width:900px){
-.home{flex-direction:row}.home>*{flex:1 1 50%}.blue{padding:34px 56px 56px;display:flex;flex-direction:column}.blue .logo{font-size:23px}.blue .cap{margin-top:auto;font-size:22px}.sum{font-size:clamp(60px,7.4vw,104px);letter-spacing:0}.hup{margin:26px 0 20px}.hup canvas{height:min(40vh,340px)}.blue .end{margin-bottom:auto;font-size:20px}
-.homeb{padding:34px 56px 48px;max-width:760px}.homeb .ask{margin-top:44px}.homeb h2{font-size:26px}.ph{display:none!important}.pc{display:block}.homeb .goes{display:none}
-nav.main{display:flex;flex-wrap:wrap;gap:28px;align-items:center}nav.main button{border:0;background:none;padding:0;min-height:44px;color:var(--mu)}nav.main .on{color:var(--b);font-weight:700}
-.head{display:flex;align-items:center;gap:48px;padding:18px 48px;border-bottom:1px solid var(--ln)}.top{padding-top:32px}.top h1{font-size:32px}.dlg{align-items:center}.dlg>div{border-radius:22px}.scroll{margin-inline:0;padding:0}.bars{height:240px}.cards.two{grid-template-columns:1fr 1fr}}
+.home{flex-direction:row}.home>*{flex:1 1 50%}.blue{padding:24px 48px 30px;display:flex;flex-direction:column}.blue .cap{margin-top:auto;font-size:22px}.sum{font-size:clamp(60px,7.4vw,104px);letter-spacing:0}.hup{margin:26px 0 20px}.hup canvas{height:min(40vh,340px)}.blue .end{margin-bottom:auto;font-size:20px}
+.home{min-height:calc(100dvh - 80px)}.homeb{padding:34px 56px 48px;max-width:760px}.homeb h2{font-size:26px}.ph{display:none!important}.pc{display:block}.homeb .goes{display:none}
+nav.main{display:flex;flex-wrap:wrap;gap:28px;align-items:center}nav.main button{border:0;background:none;padding:0;min-height:44px;color:#d9c6b4}nav.main button:hover{color:var(--c)}nav.main .on{color:var(--o);-webkit-text-stroke:.55px currentColor}
+.head{display:flex;align-items:center;gap:48px;padding:18px 48px;background:var(--b);color:var(--c)}.head :focus-visible{outline-color:var(--c)}html:has(.head){overflow-y:scroll}.top{padding-top:32px}.top h1{font-size:32px}.dlg{align-items:center}.dlg>div{border-radius:22px}.scroll{margin-inline:0;padding:0}.bars{height:240px}.cards.two{grid-template-columns:1fr 1fr}}
 @media(max-width:899px){.head{display:none}.fourup td,.fourup th{font-size:14px;padding-inline:2px}.fourup .note{max-width:78px;font-size:12px}.fourup tfoot td{font-size:13px}.fourup thead th{white-space:normal;vertical-align:bottom;line-height:1.3}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media(max-width:380px){.fourup td,.fourup th{font-size:13px;padding-inline:1px}.fourup tfoot td{font-size:12px}}
@@ -368,8 +368,8 @@ const PARENT={month:'months',sim:'stats',goal:'settings',people:'settings',users
 const BOSS=['goal','people','users','where','log','backups','setup','mail','finish','remind'];
 function go(p,a=null,mode='push'){if(BOSS.includes(p)&&!boss())p='home';page=p;arg=a;try{history[mode==='push'?'pushState':'replaceState']({p,a},'');}catch(e){}render();if(mode==='push')scrollTo(0,0);}
 addEventListener('popstate',e=>{if(!fund)return;if(e.state?.p){page=BOSS.includes(e.state.p)&&!boss()?'home':e.state.p;arg=e.state.a;render();}});
-function render(){if(!fund)return;const f=PAGES[page](),h=page==='home';const nav=navHtml();
-  $('app').innerHTML=h?f:`<header class="head">${logo()}${nav}</header><div class="top ${page==='months'?'wide':''}">${page==='setup'?'':`<button class="back ${['months','stats','settings'].includes(page)?'ph':''}" aria-label="חזרה" onclick="go(PARENT[page]||'home')">${BACK}</button>`}<h1>${TITLE[page]}</h1></div><main class="page ${page==='months'?'wide':''}">${f}</main>`;
+function render(){if(!fund)return;const f=PAGES[page](),h=page==='home';
+  $('app').innerHTML=`<header class="head">${logo(1)}${navHtml()}</header>`+(h?f:`<div class="top ${page==='months'?'wide':''}">${page==='setup'?'':`<button class="back ${['months','stats','settings'].includes(page)?'ph':''}" aria-label="חזרה" onclick="go(PARENT[page]||'home')">${BACK}</button>`}<h1>${TITLE[page]}</h1></div><main class="page ${page==='months'?'wide':''}">${f}</main>`);
   if(h){Weave.home();party();}if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();}
 // פעם אחת לכל אדם, בכניסה הראשונה אחרי שהגיעו ליעד. מי שרואה רק את שלו לא רואה את הסכום
 function party(){if(!fund?.cheer||preview||page!=='home'||cheered===fund.id||document.querySelector('.party'))return;cheered=fund.id;fund.cheer=false;
@@ -407,11 +407,11 @@ function pHome(){const c=curLabel(),g=fundTotal(),p=pct(),h=state.history.find(x
   const alone=solo(),line=alone?(!state.goal?'':rem<=0?'הגעתם ליעד שלכם!':`עוד ${nis(rem)} עד היעד שלכם`):rem<=0?'הגעתם ליעד. מזל טוב!':ev?`עוד ${nis(rem)} ו${ev} מכוסה`:`עוד ${nis(rem)} עד היעד`;
   const link=x=>boss()?`<button class="link add" onclick="go('month','${c}')">הוספה</button>`:'<span class="mu">עוד לא</span>';
   const late=boss()&&not.length&&split&&new Date().getDate()>=state.reminderDay;
-  return `<div class="home"><section class="blue"><div class="row">${logo(1)}<button class="link ic ph" onclick="go('settings')">${I('settings')}הגדרות</button></div>
+  return `<div class="home"><section class="blue"><div class="row ph">${logo(1)}<button class="link ic ph" onclick="go('settings')">${I('settings')}הגדרות</button></div>
    <p class="cap">${!g?'מתחילים לחסוך':alone?'הפקדתם עד היום':'כבר יש לכם'}</p><h1 class="sum">${nis(g)}</h1>
    <div class="hup" role="img" aria-label="${state.goal?p+' אחוז מהיעד':'חופה'}"><canvas id="wvH" data-p="${state.goal?Math.min(100,p):g?100:0}"></canvas></div>
    <div class="end"><p>${line}</p>${alone&&!state.goal?'':`<p>${p}% מתוך ${nis(state.goal)}</p>`}</div></section>
-  <main class="homeb">${navHtml()}<div class="ask">${askBox(c,h)}</div>${raised()}${todoCard()||iconCard()}
+  <main class="homeb"><div class="ask">${askBox(c,h)}</div>${raised()}${todoCard()||iconCard()}
    ${split?`<div class="who ph">${paid.length?`<p><b>כבר הפקידו:</b> ${paid.map(shortName).join(', ')}</p>`:''}${not.length?`<p class="mu">עוד לא: ${not.map(shortName).join(', ')}</p>`:''}</div>
    <section class="sec pc"><h2>${mon(c)} עד עכשיו: ${nis(h?rowSum(h):0)}</h2><div class="lines">${[...paid,...wait,...not].map(x=>`<div><span>${nameOf(x)}</span>${h?.vals[x.id]>0?`<b>${nis(h.vals[x.id])}</b>`:toCome(x)?`<span class="mu">הוראת קבע, ב-${x.autoDay} בחודש</span>`:link(x)}</div>`).join('')}</div>${boss()?`<button class="link" onclick="go('month','${c}')">רישום לכל המשפחה</button>`:''}</section>`:''}
    ${late?`<button class="link ic" onclick="go('mail','remind')">${I('mail')}תזכורת למי שעוד לא עדכן</button>`:''}

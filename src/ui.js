@@ -24,8 +24,8 @@ const PARENT={month:'months',sim:'stats',goal:'settings',people:'settings',users
 const BOSS=['goal','people','users','where','log','backups','setup','mail','finish','remind'];
 function go(p,a=null,mode='push'){if(BOSS.includes(p)&&!boss())p='home';page=p;arg=a;try{history[mode==='push'?'pushState':'replaceState']({p,a},'');}catch(e){}render();if(mode==='push')scrollTo(0,0);}
 addEventListener('popstate',e=>{if(!fund)return;if(e.state?.p){page=BOSS.includes(e.state.p)&&!boss()?'home':e.state.p;arg=e.state.a;render();}});
-function render(){if(!fund)return;const f=PAGES[page](),h=page==='home';const nav=navHtml();
-  $('app').innerHTML=h?f:`<header class="head">${logo()}${nav}</header><div class="top ${page==='months'?'wide':''}">${page==='setup'?'':`<button class="back ${['months','stats','settings'].includes(page)?'ph':''}" aria-label="חזרה" onclick="go(PARENT[page]||'home')">${BACK}</button>`}<h1>${TITLE[page]}</h1></div><main class="page ${page==='months'?'wide':''}">${f}</main>`;
+function render(){if(!fund)return;const f=PAGES[page](),h=page==='home';
+  $('app').innerHTML=`<header class="head">${logo(1)}${navHtml()}</header>`+(h?f:`<div class="top ${page==='months'?'wide':''}">${page==='setup'?'':`<button class="back ${['months','stats','settings'].includes(page)?'ph':''}" aria-label="חזרה" onclick="go(PARENT[page]||'home')">${BACK}</button>`}<h1>${TITLE[page]}</h1></div><main class="page ${page==='months'?'wide':''}">${f}</main>`);
   if(h){Weave.home();party();}if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();}
 // פעם אחת לכל אדם, בכניסה הראשונה אחרי שהגיעו ליעד. מי שרואה רק את שלו לא רואה את הסכום
 function party(){if(!fund?.cheer||preview||page!=='home'||cheered===fund.id||document.querySelector('.party'))return;cheered=fund.id;fund.cheer=false;
@@ -63,11 +63,11 @@ function pHome(){const c=curLabel(),g=fundTotal(),p=pct(),h=state.history.find(x
   const alone=solo(),line=alone?(!state.goal?'':rem<=0?'הגעתם ליעד שלכם!':`עוד ${nis(rem)} עד היעד שלכם`):rem<=0?'הגעתם ליעד. מזל טוב!':ev?`עוד ${nis(rem)} ו${ev} מכוסה`:`עוד ${nis(rem)} עד היעד`;
   const link=x=>boss()?`<button class="link add" onclick="go('month','${c}')">הוספה</button>`:'<span class="mu">עוד לא</span>';
   const late=boss()&&not.length&&split&&new Date().getDate()>=state.reminderDay;
-  return `<div class="home"><section class="blue"><div class="row">${logo(1)}<button class="link ic ph" onclick="go('settings')">${I('settings')}הגדרות</button></div>
+  return `<div class="home"><section class="blue"><div class="row ph">${logo(1)}<button class="link ic ph" onclick="go('settings')">${I('settings')}הגדרות</button></div>
    <p class="cap">${!g?'מתחילים לחסוך':alone?'הפקדתם עד היום':'כבר יש לכם'}</p><h1 class="sum">${nis(g)}</h1>
    <div class="hup" role="img" aria-label="${state.goal?p+' אחוז מהיעד':'חופה'}"><canvas id="wvH" data-p="${state.goal?Math.min(100,p):g?100:0}"></canvas></div>
    <div class="end"><p>${line}</p>${alone&&!state.goal?'':`<p>${p}% מתוך ${nis(state.goal)}</p>`}</div></section>
-  <main class="homeb">${navHtml()}<div class="ask">${askBox(c,h)}</div>${raised()}${todoCard()||iconCard()}
+  <main class="homeb"><div class="ask">${askBox(c,h)}</div>${raised()}${todoCard()||iconCard()}
    ${split?`<div class="who ph">${paid.length?`<p><b>כבר הפקידו:</b> ${paid.map(shortName).join(', ')}</p>`:''}${not.length?`<p class="mu">עוד לא: ${not.map(shortName).join(', ')}</p>`:''}</div>
    <section class="sec pc"><h2>${mon(c)} עד עכשיו: ${nis(h?rowSum(h):0)}</h2><div class="lines">${[...paid,...wait,...not].map(x=>`<div><span>${nameOf(x)}</span>${h?.vals[x.id]>0?`<b>${nis(h.vals[x.id])}</b>`:toCome(x)?`<span class="mu">הוראת קבע, ב-${x.autoDay} בחודש</span>`:link(x)}</div>`).join('')}</div>${boss()?`<button class="link" onclick="go('month','${c}')">רישום לכל המשפחה</button>`:''}</section>`:''}
    ${late?`<button class="link ic" onclick="go('mail','remind')">${I('mail')}תזכורת למי שעוד לא עדכן</button>`:''}

@@ -26,11 +26,13 @@ function months(list,ps){const m=new Map();for(const h of arr(list,600)){const l
   return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
 // תזכורות למנהל: מתי לסיים, מתי לצרף את הזוג החדש, ומתי לבדוק מול הגמ״ח
 const todo=t=>{t=t&&typeof t==='object'?t:{};const e=Number(t.every??3);return{fin:date(t.fin),couple:date(t.couple),coupleOf:txt(t.coupleOf),check:date(t.check),every:[0,1,3,6,12].includes(e)?e:3,last:date(t.last),lastA:num(t.lastA),lastT:num(t.lastT)};};
+// מיילים אוטומטיים: כבוי עד שמנהל המשפחה מדליק
+const mails=m=>{m=m&&typeof m==='object'?m:{};return{on:!!m.on,remind:m.remind!==false,todo:m.todo!==false,goal:m.goal!==false,reply:m.reply!==false,boss:txt(m.boss,120)};};
 export function clean(s){s=s&&typeof s==='object'?s:{};const w=s.wedding||{},participants=people(s.participants);
   return{goal:num(s.goal),deadline:date(s.deadline),savingsLocation:txt(s.savingsLocation,160),fundName:txt(s.fundName),aboutText:txt(s.aboutText,3000,true),reminderDay:Math.min(28,Math.max(1,Math.round(num(s.reminderDay))||20)),
     wedding:{active:!!w.active,soon:!w.active&&!!w.soon,name:txt(w.name),date:date(w.date),target:num(w.target)},participants,history:months(s.history,participants),
     archive:arr(s.archive,50).map(a=>{const d=a.detail&&typeof a.detail==='object'?a.detail:null,dp=d?people(d.participants):[];return{id:okId(a.id)?String(a.id):'a'+num(a.ts),name:txt(a.name),date:date(a.date),collected:num(a.collected),months:num(a.months),participants:num(a.participants),left:num(a.left),carry:num(a.carry),mine:num(a.mine),archivedAt:txt(a.archivedAt,20),...(d?{detail:{participants:dp,history:months(d.history,dp)}}:{})};}),
-    carry:num(s.carry),carryOf:txt(s.carryOf),todo:todo(s.todo),
+    carry:num(s.carry),carryOf:txt(s.carryOf),todo:todo(s.todo),mails:mails(s.mails),
     asks:arr(s.asks,60).filter((x,i,l)=>participants.some(p=>p.id===String(x.p))&&num(x.to)>num(x.from)&&l.findIndex(y=>y.p===x.p)===i).map(x=>({id:'t'+x.p,p:String(x.p),from:num(x.from),to:num(x.to)})),
     changelog:arr(s.changelog,80).map(c=>({id:okId(c.id)?String(c.id):'c'+num(c.ts,1e15),ts:num(c.ts,1e15),msg:txt(c.msg,240),date:txt(c.date,40)}))};}
 const hash=s=>{let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619);}return h>>>0;};
@@ -39,7 +41,7 @@ export function view(state,me){
   if(me.manager)return state;
   const s=structuredClone(state),mine=s.participants.find(p=>p.id===me.participant)||null;
   // הזוג שביקש להעלות את היעד רואה כבר את היעד החדש, ולידו שהוא ממתין לאישור. אחרים לא רואים את הבקשה
-  s.asks=s.asks.filter(x=>mine&&x.p===mine.id&&mine.target<x.to);if(s.asks[0])mine.target=s.asks[0].to;delete s.todo;
+  s.asks=s.asks.filter(x=>mine&&x.p===mine.id&&mine.target<x.to);if(s.asks[0])mine.target=s.asks[0].to;delete s.todo;delete s.mails;
   s.archive.forEach(a=>a.mine=mine?(a.detail?.history||[]).reduce((t,h)=>t+(h.vals[mine.id]||0),0):0);if(me.amounts&&me.names)return s;
   const mineItems=h=>mine&&h.items&&Object.hasOwn(h.items,mine.id)?{[mine.id]:h.items[mine.id]}:{};
   if(me.total===false&&!me.amounts){ // רק הסכום שלו: שום נתון משותף לא יוצא מהשרת

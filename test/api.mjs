@@ -3,9 +3,11 @@ const O='http://localhost:8799',CID='test-client',kp=await crypto.subtle.generat
 const jwk={...await crypto.subtle.exportKey('jwk',kp.publicKey),kid:'k1'};http.createServer((q,r)=>r.end(JSON.stringify({keys:[jwk]}))).listen(8798);
 const u=x=>Buffer.from(typeof x==='string'?x:JSON.stringify(x)).toString('base64url');
 export async function tok(email,nonce,o={},key=kp){const b=u({alg:'RS256',kid:'k1'})+'.'+u({iss:'https://accounts.google.com',aud:CID,email,email_verified:true,name:email.split('@')[0],nonce,exp:Date.now()/1000+3600,...o});return b+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key.privateKey,Buffer.from(b))).toString('base64url');}
+// תיבת אתר מדומה
+let box=[],mode='ok';http.createServer((q,r)=>{let b='';q.on('data',d=>b+=d);q.on('end',()=>{const m=JSON.parse(b);if(mode==='html'){r.end('<html>');return;}if(mode==='cut'){box.push(m);r.destroy();return;}if(mode==='bad'){r.end('{"ok":false,"error":"to"}');return;}box.push(m);r.end(JSON.stringify({ok:true,left:mode==='low'?5:80}));});}).listen(8797);
 let n=0,f=0;const ok=(c,m)=>{n++;if(!c){f++;console.log('FAIL',m)}};
 fs.rmSync('.wrangler',{recursive:true,force:true});execSync('npx wrangler d1 execute together-to-joy --local --file src/schema.sql',{stdio:'ignore'});
-const w=spawn('npx',['wrangler','dev','--local','--port','8799','--var','OWNER:owner.test@gmail.com','--var','GOOGLE_CLIENT_ID:'+CID,'--var','JWKS_URL:http://localhost:8798'],{detached:true});let log='';w.stderr.on('data',d=>log+=d);w.stdout.on('data',d=>log+=d);
+const w=spawn('npx',['wrangler','dev','--local','--port','8799','--var','OWNER:owner.test@gmail.com','--var','GOOGLE_CLIENT_ID:'+CID,'--var','JWKS_URL:http://localhost:8798','--var','MAIL_LIVE:1','--var','MAIL_RELAY_URL:http://localhost:8797/exec','--var','MAIL_RELAY_KEY:k-test'],{detached:true});let log='';w.stderr.on('data',d=>log+=d);w.stdout.on('data',d=>log+=d);
 for(let i=0;i<60;i++){try{await fetch(O);break}catch{await new Promise(r=>setTimeout(r,500))}}
 const call=async(c,m,p,b,h={})=>{const r=await fetch(O+'/api/'+p,{method:m,headers:{origin:O,'content-type':'application/json',cookie:c||'',...h},body:b?JSON.stringify(b):undefined});return{s:r.status,j:await r.json(),c:r.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ')}};
 const login=async(e,o,k)=>{const s=await call('','POST','start',{});return call(s.c,'POST','login',{token:await tok(e,s.j.nonce,o,k)})};
@@ -59,6 +61,31 @@ try{
   await call(mg,'PUT',`fund/${id}/members`,{email:'x@gmail.com',participant:'p3',amounts:false,names:false,total:true});vx=await G(x);js=JSON.stringify(vx.data.archive);ok(vx.data.archive[0].collected===9999&&vx.data.archive[0].mine===321&&!/9000|סודי/.test(js)&&vx.data.carry===7777,'total history');
   const vb2=await G(b);ok(!/סודי0/.test(JSON.stringify(vb2.data.archive))&&vb2.data.archive[0].mine===0,'anonymous history');ok((await G(a)).data.archive[0].detail.history.length===1,'names history');
   await put(s=>{const total=s.history.reduce((q,h)=>q+Object.values(h.vals).reduce((c,e)=>c+e,0),0);s.goal=total+7000;});ok((await G(mg)).cheer,'leftover counts toward the goal');await put(s=>{s.goal=g0;s.carry=0;s.archive=[];});d=await G(mg);}
+ {const cron=async d=>{box=[];const r=await fetch(`${O}/cdn-cgi/handler/scheduled?time=${Date.parse(d)}`);return[r.status,box];},put=async g=>{const m=(await call(mg,'GET','fund/'+id)).j;g(m.data);return call(mg,'PUT','fund/'+id,{data:m.data,version:m.version});},A='2031-07-22T07:00:00Z'; // יום שלישי, 22 ביולי
+  const keepM=structuredClone((await call(mg,'GET','fund/'+id)).j.data);let r=await cron(A);ok(r[0]===200&&!r[1].length,'mails off by default '+r[0]);
+  await call(mg,'PUT',`fund/${id}/members`,{email:'c@gmail.com',participant:'p3',amounts:false,names:false,total:false});
+  await put(s=>{s.mails={on:true};s.reminderDay=20;s.goal=9e6;s.todo={every:0,couple:'2031-07-21',coupleOf:'חתונת בנצי'};s.participants.forEach(p=>p.locked=false);});
+  const vb=(await call(b,'GET','fund/'+id)).j;ok(!('mails'in vb.data)&&vb.me.mailOff===false,'mail settings only for manager');
+  ok((await cron('2031-07-19T07:00:00Z'))[1].length===0,'shabbat');ok((await cron('2031-07-18T07:00:00Z'))[1].every(m=>!m.subject.startsWith('תזכורת')),'before the day');
+  r=await cron(A);const T=r[1].map(m=>m.to).sort(),L=(await call(mg,'GET',`fund/${id}/members`)).j.members,W=L.filter(m=>m.participant&&m.mail).map(m=>m.email).sort(),rm=r[1].filter(m=>m.subject.startsWith('תזכורת'));
+  ok(rm.length===W.length&&rm.map(m=>m.to).sort().join()===W.join(),'monthly reminder to all who did not deposit '+T+' / '+W);ok(r[1].some(m=>m.to==='boss.one@gmail.com'&&m.subject==='לצרף את הזוג החדש?'&&!m.replyTo),'manager reminder');
+  const mc=rm.find(m=>m.to==='c@gmail.com');ok(mc.replyTo==='boss.one@gmail.com'&&/דרך TogetherToJoy$/.test(mc.name)&&mc.key==='k-test','reply goes to the family manager '+mc.replyTo+' '+mc.name);
+  ok(r[1].every(m=>!/₪|\d{3,}/.test(m.text.replace(/https?:\S+/g,''))&&!/<img/.test(m.html)),'no sums, no injection');ok(!r[1].some(m=>r[1].some(o=>o.to!==m.to&&(m.text+m.html).includes(o.to))),'no addresses of others');
+  ok(!(await cron(A))[1].length&&!(await cron('2031-07-23T07:00:00Z'))[1].length,'sent once a month');
+  const off=/\/off\/([0-9a-f]{32})/.exec(mc.text)[1];await fetch(`${O}/off/${off}`);ok((await call(mg,'GET',`fund/${id}/members`)).j.members.find(m=>m.email==='c@gmail.com').moff===0,'opening the link changes nothing');
+  ok((await (await fetch(`${O}/off/${off}`,{method:'POST'})).text()).includes('המיילים הופסקו'),'stop from the mail');ok((await fetch(`${O}/off/zz`)).status===200,'bad link');
+  r=await cron('2031-08-20T07:00:00Z');ok(r[1].length>0&&!r[1].some(m=>m.to==='c@gmail.com'),'stopped stays stopped');
+  await call(mg,'PUT',`fund/${id}/members`,{email:'c@gmail.com',participant:'p3',mail:true});ok((await call(mg,'GET',`fund/${id}/members`)).j.members.find(m=>m.email==='c@gmail.com').moff===1,'manager cannot undo a stop');
+  await call(b,'POST',`fund/${id}/mailoff`,{off:true});ok((await call(b,'GET','fund/'+id)).j.me.mailOff===true,'own switch');await call(b,'POST',`fund/${id}/mailoff`,{off:false});
+  mode='html';r=await cron('2031-09-22T07:00:00Z');mode='ok';ok(!r[1].length,'broken relay');const r1=(await cron('2031-09-22T07:10:00Z'))[1],r2=(await cron('2031-09-23T07:00:00Z'))[1];ok(r1.length===W.length-2&&r2.length===1&&!r1.some(m=>m.to===r2[0].to),'failed one retried next day '+r1.length+'/'+r2.length);
+  mode='cut';r=await cron('2031-10-21T07:00:00Z');mode='ok';ok(r[1].length===1&&!(await cron('2031-10-22T07:00:00Z'))[1].some(m=>m.to===r[1][0].to&&m.subject===r[1][0].subject),'unclear result is not sent twice');
+  mode='low';r=await cron('2031-11-20T07:00:00Z');mode='ok';ok(r[1].length===1&&(await cron('2031-11-21T07:00:00Z'))[1].length>0,'stops near the quota, rest next day');
+  await put(s=>{s.mails.remind=false;s.todo={every:0};s.goal=1;});r=await cron(new Date().toISOString());const rest=r[1].length;ok(rest>1&&r[1].every(m=>m.subject.startsWith('הגענו ליעד'))&&!(await cron(new Date().toISOString()))[1].length,'goal mail once '+rest);
+  await put(s=>{s.mails.on=false;});ok(!(await cron('2031-12-23T07:00:00Z'))[1].length,'switched off');
+  box=[];ok((await call(b,'POST',`fund/${id}/mailtest`,{})).s===403&&(await call(mg,'POST',`fund/${id}/mailtest`,{})).s===200&&box.length===1&&box[0].to==='boss.one@gmail.com','test mail to self');
+  for(let i=0;i<4;i++)await call(mg,'POST',`fund/${id}/mailtest`,{});ok((await call(mg,'POST',`fund/${id}/mailtest`,{})).s===400,'test mail limit');
+  await call(mg,'DELETE',`fund/${id}/members`,{email:'c@gmail.com'});await put(s=>{Object.assign(s,keepM);});}
+ d=(await call(mg,'GET','fund/'+id)).j;
  d.data.history.at(-1).locked=true;await call(mg,'PUT','fund/'+id,{data:d.data,version:d.version});ok((await call(a,'POST',`fund/${id}/mine`,{amount:5})).s===400,'locked');
  ok((await call(mg,'PUT',`fund/${id}/members`,{email:'bossone@gmail.com',manager:false})).s===400,'last manager');ok((await call(mg,'DELETE',`fund/${id}/members`,{email:'boss.one@gmail.com'})).s===400,'last manager del');
  ok((await call(a,'POST',`fund/${id}/mine`,{amount:5},{origin:'https://evil.com'})).s===403,'origin');

@@ -23,8 +23,13 @@ const PAGES={home:pHome,months:pMonths,month:pMonth,stats:pStats,sim:pSim,settin
 const TITLE={months:'כל החודשים',month:'מי הפקיד כמה?',stats:'איך אנחנו מתקדמים',sim:'מה יקרה אם…',settings:'הגדרות',goal:'לאן חוסכים?',people:'מי שותף בקופה?',users:'משתמשים ומיילים',where:'איפה הכסף?',data:'שיתוף, גיבוי והיסטוריה',archive:'חתונות קודמות',log:'יומן שינויים',backups:'גיבויים אוטומטיים',me:'הפרטים שלי',about:'על המיזם',owner:'ניהול כללי',setup:'פתיחת הקופה',mail:'מייל למשפחה',finish:'מעבר לשמחה הבאה',remind:'תזכורות',share:'סיכום למשפחה'};
 const PARENT={month:'months',sim:'stats',goal:'settings',people:'settings',users:'settings',where:'settings',data:'settings',archive:'data',log:'data',backups:'data',me:'settings',about:'settings',owner:'settings',mail:'settings',share:'data',finish:'goal',remind:'settings'};
 const BOSS=['goal','people','users','where','log','backups','setup','mail','finish','remind'];
-function go(p,a=null,mode='push'){if(BOSS.includes(p)&&!boss())p='home';page=p;arg=a;try{history[mode==='push'?'pushState':'replaceState']({p,a},'');}catch(e){}render();if(mode==='push')scrollTo(0,0);}
-addEventListener('popstate',e=>{if(!fund)return;if(e.state?.p){page=BOSS.includes(e.state.p)&&!boss()?'home':e.state.p;arg=e.state.a;render();}});
+// לכל עמוד כתובת משלו, כדי שרענון, חזרה וקישור ממייל יגיעו בדיוק אליו: #/stats, #/month/323, ואם צריך גם הקופה: #/where?f=קופה
+const addr=(p,a)=>location.pathname+location.search+(p==='home'?'':'#/'+p+(p==='month'&&a&&monthKey(a)!==null?'/'+monthKey(a):p==='mail'&&a?'/'+a:''));
+function where(h=location.hash){const m=/^#\/([a-z]+)(?:\/([a-z0-9]{1,12}))?(?:\?f=([0-9a-f]{16}))?$/.exec(h);if(!m||!Object.hasOwn(PAGES,m[1])||m[1]==='setup')return null;
+  const [,p,x,f]=m;return{p:p==='owner'&&!session.owner?'home':p,a:p==='month'&&/^\d{1,4}$/.test(x||'')&&+x<1200?monthLabel(+x):p==='mail'&&Object.hasOwn(MAILS,x||'')?x:null,f};}
+let start='';const SS=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem('ttj_'+k)||'';v?sessionStorage.setItem('ttj_'+k,v):sessionStorage.removeItem('ttj_'+k);}catch(e){return '';}};
+function go(p,a=null,mode='push'){if(BOSS.includes(p)&&!boss())p='home';page=p;arg=a;try{history[mode==='push'?'pushState':'replaceState']({p,a},'',addr(p,a));}catch(e){}render();if(mode==='push')scrollTo(0,0);}
+addEventListener('popstate',e=>{if(!fund)return;const s=e.state?.p?e.state:where()||{p:'home',a:null};if(!e.state?.p){if(s.f&&s.f!==fund.id&&!session.demo){location.reload();return;}go(s.p,s.a,'replace');return;}page=BOSS.includes(s.p)&&!boss()?'home':s.p;arg=s.a;render();});
 function render(){if(!fund)return;const f=PAGES[page](),h=page==='home';
   $('app').innerHTML=`<header class="head">${logo(1)}${navHtml()}${exitB()}</header>`+(h?f:`<div class="top ${page==='months'?'wide':''}">${page==='setup'?'':`<button class="back ${['months','stats','settings'].includes(page)?'ph':''}" aria-label="חזרה" onclick="go(PARENT[page]||'home')">${BACK}</button>`}<h1>${TITLE[page]}</h1>${exitB('ph')}</div><main class="page ${page==='months'?'wide':''}">${f}</main>`);
   if(h){Weave.home();party();}if(page==='users')loadUsers();if(page==='backups')loadBackups();if(page==='owner')loadOwner();if(page==='sim')runSim();if(page==='mail')loadMail();if(page==='remind')mailBosses();}
@@ -358,19 +363,19 @@ function finishSetup(ev){ev.preventDefault();const goal=+$('sGoal').value,P=[...
 
 // ═══ כניסה ובחירת קופה ═══
 function screen(html){fund=null;$('app').innerHTML='';status('');$('previewBar').style.display='none';$('gate').innerHTML=`<div class="gc"><div class="row">${logo()}${session.email&&!session.demo?exitB():''}</div>${html}</div>`;$('gate').style.display='flex';}
-async function boot(){bindOnce();if(window.DEMO_ONLY){landing();return;}
+async function boot(){bindOnce();start=location.hash;if(!/id_token|error=/.test(start)&&SS('demo')){startDemo(SS('demo'));return;}if(window.DEMO_ONLY){landing();return;}
   const h=new URLSearchParams(location.hash.slice(1));
-  if(h.get('id_token')||h.get('error')){history.replaceState(null,'',location.pathname);if(h.get('error')){landing('הכניסה בוטלה. אפשר לנסות שוב.');return;}try{await api('POST','login',{token:h.get('id_token')});}catch(e){landing(e.message);return;}}
+  if(h.get('id_token')||h.get('error')){start=SS('next');SS('next','');history.replaceState(null,'',location.pathname);if(h.get('error')){landing('הכניסה בוטלה. אפשר לנסות שוב.');return;}try{await api('POST','login',{token:h.get('id_token')});}catch(e){landing(e.message);return;}}
   try{session=await api('GET','me');}catch(e){landing(e.status===401?'':e.message);return;}
   personalInfo=session.profile||{};choose();}
 function choose(force){const f=session.funds,last=LS.get('fund'),ok=f.filter(x=>x.status==='active');
-  if(!force){const x=ok.find(x=>x.id===last)||(ok.length===1&&ok[0]);if(x){enter(x.id);return;}}
+  if(!force){const x=ok.find(x=>x.id===where(start)?.f)||ok.find(x=>x.id===last)||(ok.length===1&&ok[0]);if(x){enter(x.id);return;}}
   screen(`<h1>שלום ${txt(session.name||'')}</h1><div style="display:grid;gap:10px;margin-top:16px">${f.map(x=>`<button ${x.status==='active'?`onclick="enter('${x.id}')"`:'disabled'} class="go"><b>${txt(x.name)}</b><span class="mu sm">${x.status==='pending'?'ממתינה לאישור':x.status==='blocked'?'חסומה':x.manager?'מנהל':'משתתף'}</span></button>`).join('')||`<p class="mu">הכתובת <b dir="ltr">${txt(session.email)}</b> עוד לא צורפה לקופה. אם המשפחה כבר פתחה קופה, בקש מהמנהל שלה להוסיף את הכתובת הזאת.</p>`}</div>
   <section class="sec"><h2>פתיחת קופה למשפחה</h2>${fld('שם הקופה','<input id="nf" class="in" placeholder="למשל: קופת משפחת כהן" maxlength="80">')}<button onclick="newFund(this)" class="btn w" style="margin-top:12px">${session.owner?'פתיחת קופה חדשה':'שליחת בקשה'}</button>${session.owner?'':'<p class="mu sm" style="margin-top:10px">המנהל הכללי מאשר, ומאותו רגע אתה מנהל הקופה.</p>'}</section>
   ${session.owner?'<section class="sec"><h2>ניהול כללי</h2><div id="ob"></div></section>':''}`);if(session.owner)loadOwner();}
 async function newFund(b){const n=$('nf').value.trim();if(!n){showToast('צריך שם לקופה');return;}b.disabled=true;try{const r=await api('POST','funds',{name:n});session={...session,...await api('GET','me')};if(r.status==='active')enter(r.id);else{choose(true);showToast('הבקשה נשלחה');}}catch(e){b.disabled=false;fail(e);}}
-async function enter(id){try{const r=await api('GET','fund/'+id);fund={id};preview=null;anon=false;yearF=whoF='';editMine=false;LS.set('fund',id);setFund(r);personalInfo=session.profile||{};$('gate').style.display='none';go(boss()&&!state.participants.length?'setup':'home',null,'replace');}catch(e){if(e.status===403||e.status===404)choose(true);fail(e);}}
-async function logout(){if(session.demo&&!preview&&boss()&&!eq(clean(state),base)){clearTimeout(saveT);await push();}if(session.demo){session={};fund=null;roles();return;}if(boss()&&!eq(clean(state),base))await push();try{await api('POST','logout',{});}catch(e){}location.href='/';}
+async function enter(id){try{const r=await api('GET','fund/'+id);fund={id};preview=null;anon=false;yearF=whoF='';editMine=false;LS.set('fund',id);setFund(r);personalInfo=session.profile||{};$('gate').style.display='none';const w=where(start)||{p:'home',a:null};start='';if(boss()&&!state.participants.length)go('setup',null,'replace');else go(w.p,w.a,'replace');}catch(e){if(e.status===403||e.status===404)choose(true);fail(e);}}
+async function logout(){if(session.demo&&!preview&&boss()&&!eq(clean(state),base)){clearTimeout(saveT);await push();}if(session.demo){SS('demo','');history.replaceState(null,'',addr('home'));session={};fund=null;roles();return;}if(boss()&&!eq(clean(state),base))await push();try{await api('POST','logout',{});}catch(e){}location.href='/';}
 async function leaveFund(){if(!eq(clean(state),base)&&boss())await push();try{session={...session,...await api('GET','me')};}catch(e){}choose(true);}
 function bindOnce(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape')$('printBox')?.remove();});

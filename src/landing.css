@@ -25,3 +25,8 @@ nav.main button{display:flex;align-items:center;gap:8px}.go>span,.lines .ic{disp
 .end2 .fin+h2{font-size:clamp(22px,3vw,28px)}
 .ilist span{text-wrap:balance}
 .calc .lines small{display:block;text-wrap:balance;margin-top:4px;font-size:15px;color:var(--o)}
+.gtop{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 18px 0 20px;border:0;border-radius:23px;background:var(--c);color:var(--ink);font-weight:700;font-size:16px;white-space:nowrap}.gtop i{font-style:normal}.gtop:disabled{opacity:.75}@media(max-width:560px){.gtop i{display:none}.gtop{padding:0 14px}}
+.gerr{margin-top:12px}.end2 .gerr{color:var(--ink);font-weight:700}
+.start{list-style:none;counter-reset:s;max-width:1200px;margin:0 auto;padding:26px 24px 0;display:grid;gap:14px;font-size:19px}.start li{counter-increment:s;display:flex;gap:14px;align-items:center}.start li:before{content:counter(s);flex:none;width:42px;height:42px;border-radius:50%;background:var(--b);color:var(--o);display:grid;place-items:center;font:700 22px/1 var(--ser)}
+.pcshot{max-width:1000px;margin:36px auto 0;padding:0 24px}.pcshot img{display:block;width:100%;height:auto;border:8px solid var(--b);border-radius:18px}.pcshot figcaption{text-align:center}
+@media(min-width:900px){.start{grid-template-columns:repeat(3,1fr);gap:36px;padding:36px 40px 0;font-size:20px}.pcshot{margin-top:56px}}

@@ -28,7 +28,7 @@ def shots(t,inline):
         if not os.path.exists(p):return ''
         if inline:return 'data:image/webp;base64,'+base64.b64encode(open(p,'rb').read()).decode()
         shutil.copy(p,'public/shots/'+m[1]+'.webp');return f'/shots/{m[1]}.webp'
-    return t.replace('{{SHOT:${n}}}','${SHOTS[n]}').replace('/*SHOTS*/','const SHOTS='+json.dumps({n:f(re.match('(.*)',n)) for n in('home','month','stats','anon')})+';')
+    return t.replace('{{SHOT:pc}}','${SHOTS.pc}').replace('{{SHOT:${n}}}','${SHOTS[n]}').replace('/*SHOTS*/','const SHOTS='+json.dumps({n:f(re.match('(.*)',n)) for n in('home','month','stats','anon','pc')})+';')
 def make(inline):
     h='<style id="fontCss">'+font(inline)+'</style><style>'+rd('src/style.css')+rd('src/landing.css')+'</style>'
     if inline:h+='<script>window.DEMO_ONLY=true</script><script>'+rd('node_modules/xlsx/dist/xlsx.mini.min.js').replace('</script','<\\/script')+'</script>'

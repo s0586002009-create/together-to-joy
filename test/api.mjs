@@ -76,6 +76,7 @@ try{
   const mc=rm.find(m=>m.to==='c@gmail.com');ok(mc.replyTo==='boss.one@gmail.com'&&/דרך TogetherToJoy$/.test(mc.name)&&mc.key===skey,'reply goes to the family manager '+mc.replyTo+' '+mc.name);
   ok(r[1].every(m=>!/₪|\d{3,}/.test(m.text.replace(/https?:\S+/g,''))&&!/<img src=x/.test(m.html)),'no sums, no injection');ok(!r[1].some(m=>r[1].some(o=>o.to!==m.to&&(m.text+m.html).includes(o.to))),'no addresses of others');
   ok(mc.html.includes(`/#/home?f=${id}"`)&&r[1].find(m=>m.subject.startsWith('לצרף את הזוג החדש?')).html.includes(`/#/people?f=${id}"`),'buttons open the exact page');
+  await put(s=>{s.mails.by='site';s.reminderDay=20;});{const q=(await cron('2031-06-24T07:00:00Z'))[1].find(m=>m.to==='c@gmail.com');ok(q&&q.name==='TogetherToJoy'&&q.replyTo==='boss.one@gmail.com','site name as sender, reply still to manager');}await put(s=>{s.mails.by='boss';});
   ok(!(await cron(A))[1].length&&!(await cron('2031-07-23T07:00:00Z'))[1].length,'sent once a month');
   const off=/\/off\/([0-9a-f]{32})/.exec(mc.text)[1];await fetch(`${O}/off/${off}`);ok((await call(mg,'GET',`fund/${id}/members`)).j.members.find(m=>m.email==='c@gmail.com').moff===0,'opening the link changes nothing');
   ok((await (await fetch(`${O}/off/${off}`,{method:'POST'})).text()).includes('המיילים הופסקו'),'stop from the mail');ok((await fetch(`${O}/off/zz`)).status===200,'bad link');

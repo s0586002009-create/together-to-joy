@@ -7,6 +7,13 @@ def ok(c,m):
 def E0(g):
     g.evaluate("(()=>{const e=document.querySelector('.calc'),i=e.querySelector('[name=n]');i.value=5;i.dispatchEvent(new Event('input',{bubbles:true}))})()")
     return '85,500' in g.inner_text('.tot') and g.evaluate("[...document.images].every(i=>i.complete&&i.naturalWidth)&&document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.calc b')].every(b=>b.getBoundingClientRect().left>=0)")
+def until(g,js):
+    for _ in range(60):
+        try:
+            if g.evaluate('!!('+js+')'):return
+        except Exception:pass
+        g.wait_for_timeout(100)
+    raise Exception('timeout '+js)
 with sync_playwright() as p:
     b=p.chromium.launch();er=[]
     def ctx(c=None,**k):
@@ -22,13 +29,13 @@ with sync_playwright() as p:
     u.fill('#mine','777');u.click('.ask .btn');u.wait_for_timeout(900);ok('777' in u.inner_text('.ask'),'member deposit shown')
     m.evaluate("change('t',()=>{state.history[0].vals.p4=444;state.goal=61000})");m.wait_for_timeout(2500)
     ok(m.evaluate("[state.history.at(-1).vals.p2,state.history[0].vals.p4,state.goal,eq(clean(state),base)].join()")=='777,444,61000,true','merge')
-    m.reload();m.wait_for_selector('.sum');ok(m.evaluate("state.history.at(-1).vals.p2+state.goal")==61777,'persisted')
+    m.evaluate("go('home')");m.reload();m.wait_for_selector('.sum');ok(m.evaluate("state.history.at(-1).vals.p2+state.goal")==61777,'persisted')
     m.evaluate("go('users')");m.wait_for_selector('#nu');U=lambda e:m.evaluate("e=>users.find(u=>u.email===e)",e)
     m.fill('#nu','new@gmail.com, second@gmail.com');m.click('#nu + .btn');m.wait_for_timeout(1000);ok(U('new@gmail.com') and U('second@gmail.com') and not U('new@gmail.com')['participant'],'two mails added together')
     m.evaluate("openU='p2';drawUsers()");F=lambda:m.locator('details[data-u=p2]');F().locator('.addm .in').fill('second@gmail.com');F().locator('.addm .btn').click();m.wait_for_timeout(700)
     ok(U('second@gmail.com')['participant']=='p2' and [U('second@gmail.com')[k] for k in('amounts','names')]==[U('b@gmail.com')[k] for k in('amounts','names')],'merged into couple with same view')
     m.check('#see-names-p2');m.wait_for_timeout(900);ok(U('second@gmail.com')['names'] and U('b@gmail.com')['names'],'level for both');m.uncheck('#see-names-p2');m.wait_for_timeout(900)
-    j=m.evaluate("users.findIndex(u=>u.email==='second@gmail.com')");m.uncheck(f'#um{j}');m.wait_for_timeout(700);m.reload();m.wait_for_selector('.sum');m.evaluate("go('mail','update')");m.wait_for_selector('#mGo');h=m.get_attribute('#mGo','href');ok('second' not in h and 'b%40gmail.com' in h,'switched-off address is not in the mail')
+    j=m.evaluate("users.findIndex(u=>u.email==='second@gmail.com')");m.uncheck(f'#um{j}');m.wait_for_timeout(700);m.evaluate("go('home')");m.reload();m.wait_for_selector('.sum');m.evaluate("go('mail','update')");m.wait_for_selector('#mGo');h=m.get_attribute('#mGo','href');ok('second' not in h and 'b%40gmail.com' in h,'switched-off address is not in the mail')
     m.check('#mTo input[value="second@gmail.com"]');ok('second' in m.get_attribute('#mGo','href'),'one-time override')
     nw=ctx(C['x']);nw.goto(O);nw.wait_for_selector('.sum');nw.evaluate("go('months')");ok('שאר המשפחה' in nw.inner_text('table') and 'סודי' not in nw.content(),'default hides');ok('עוד לא שויכת' in nw.evaluate("go('home');$('app').innerText"),'unlinked')
     w=ctx();w.goto(O);w.wait_for_timeout(500);ok(w.evaluate("[...document.images].every(i=>i.naturalWidth)"),'server screenshots');ok('כניסה עם Google' in w.inner_text('#app'),'landing')
@@ -36,6 +43,11 @@ with sync_playwright() as p:
     o.locator('.srow input').nth(0).fill("חנה'לה");o.fill('#sGoal','30000');o.click('main .btn');o.wait_for_timeout(1500);ok(o.evaluate("state.participants.length+state.participants[0].name+state.goal")=='1חנה׳לה30000','setup')
     o.select_option('#whoami',index=1);o.wait_for_timeout(900);o.fill('#mine','500');o.click('.ask .btn');o.wait_for_timeout(900);ok(o.evaluate("fundTotal()")==500,'who am I and first deposit opens month')
     o.reload();o.wait_for_selector('.sum');ok(o.evaluate("fundTotal()")==500,'persist new fund')
+    o.evaluate("go('stats')");o.reload();until(o,"page==='stats'");fid=o.evaluate("fund.id");o.evaluate("go('month','מרץ 26')");o.reload();until(o,"page==='month'&&arg==='מרץ 26'");ok(True,'refresh stays on the page')
+    o.goto('about:blank');o.goto('http://localhost:8799/#/where?f='+fid);until(o,"page==='where'");ok('f=' not in o.url,'link from mail opens the exact page')
+    o.route('**/api/login',lambda r:r.fulfill(status=200,content_type='application/json',body='{"ok":true}'));o.evaluate("SS('next','#/people')");o.goto('about:blank');o.goto('http://localhost:8799/#id_token=x');until(o,"page==='people'");ok('id_token' not in o.url,'sign-in returns to the page')
+    for k in o.evaluate("Object.keys(PAGES).filter(k=>k!=='setup')"):
+        o.evaluate("k=>go(k)",k);w=o.evaluate("page");o.reload();until(o,"fund&&document.querySelector('main')");ok(o.evaluate("page")==w,'refresh '+k)
     for name,vp,mob in(('pc',{'width':1280,'height':900},False),('tel',{'width':360,'height':740},True)):
         g=ctx(viewport=vp,is_mobile=mob,has_touch=mob);g.goto('file:///home/claude/ttj2/dist/index.html');ok('NaN' not in g.inner_text('body') and E0(g),f'{name} landing');g.click('.hero .gbtn');ok('אין חיבור ל-Google' in g.inner_text('#gate'),'honest trial sign-in')
         g.click('text=יעקב ולאה');g.wait_for_selector('.sum');t=g.evaluate("JSON.stringify(state)");ok('שמעון' not in t and g.evaluate("currentPerm")=='member','trial user sees only his view');g.evaluate("go('users')");ok(g.evaluate("page")=='home','trial user has no manager pages')

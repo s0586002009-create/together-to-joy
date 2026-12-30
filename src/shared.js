@@ -28,7 +28,7 @@ function months(list,ps){const m=new Map();for(const h of arr(list,600)){const l
 const todo=t=>{t=t&&typeof t==='object'?t:{};const e=Number(t.every??3);return{fin:date(t.fin),couple:date(t.couple),coupleOf:txt(t.coupleOf),check:date(t.check),every:[0,1,3,6,12].includes(e)?e:3,last:date(t.last),lastA:num(t.lastA),lastT:num(t.lastT)};};
 export function clean(s){s=s&&typeof s==='object'?s:{};const w=s.wedding||{},participants=people(s.participants);
   return{goal:num(s.goal),deadline:date(s.deadline),savingsLocation:txt(s.savingsLocation,160),fundName:txt(s.fundName),aboutText:txt(s.aboutText,3000,true),reminderDay:Math.min(28,Math.max(1,Math.round(num(s.reminderDay))||20)),
-    wedding:{active:!!w.active,name:txt(w.name),date:date(w.date),target:num(w.target)},participants,history:months(s.history,participants),
+    wedding:{active:!!w.active,soon:!w.active&&!!w.soon,name:txt(w.name),date:date(w.date),target:num(w.target)},participants,history:months(s.history,participants),
     archive:arr(s.archive,50).map(a=>{const d=a.detail&&typeof a.detail==='object'?a.detail:null,dp=d?people(d.participants):[];return{id:okId(a.id)?String(a.id):'a'+num(a.ts),name:txt(a.name),date:date(a.date),collected:num(a.collected),months:num(a.months),participants:num(a.participants),left:num(a.left),carry:num(a.carry),mine:num(a.mine),archivedAt:txt(a.archivedAt,20),...(d?{detail:{participants:dp,history:months(d.history,dp)}}:{})};}),
     carry:num(s.carry),carryOf:txt(s.carryOf),todo:todo(s.todo),
     asks:arr(s.asks,60).filter((x,i,l)=>participants.some(p=>p.id===String(x.p))&&num(x.to)>num(x.from)&&l.findIndex(y=>y.p===x.p)===i).map(x=>({id:'t'+x.p,p:String(x.p),from:num(x.from),to:num(x.to)})),

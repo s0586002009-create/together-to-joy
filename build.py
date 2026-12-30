@@ -17,7 +17,7 @@ def font(inline):
 shutil.rmtree('public/fonts',ignore_errors=True)
 for d in('public/fonts','public/lib','dist'):os.makedirs(d,exist_ok=True)
 if os.path.exists('public/lib/chart.js'):os.remove('public/lib/chart.js')
-js=br(re.sub(r'^export ','',rd('src/shared.js'),flags=re.M)+''.join('\n'+rd(f'src/{f}.js') for f in('core','weave','ui','landing','mail','export'))+'\nboot();\n').replace('</script','<\\/script')
+js=br(re.sub(r'^export ','',rd('src/shared.js'),flags=re.M)+re.sub(r'^export ','','\n'+rd('src/mailtext.js'),flags=re.M)+''.join('\n'+rd(f'src/{f}.js') for f in('core','weave','ui','landing','mail','export'))+'\nboot();\n').replace('</script','<\\/script')
 names=sorted(set(re.findall(r"I\('([a-z0-9-]+)'\)|'([a-z][a-z0-9-]+)'",js)))
 ic='node_modules/lucide-static/icons/';have=[n for n in sorted({a or b for a,b in names}) if os.path.exists(ic+n+'.svg')]
 sprite='<!-- Icons: Lucide (lucide.dev), ISC License --><svg style="display:none">'+''.join(f'<symbol id="i-{n}" viewBox="0 0 24 24">'+re.sub(r'\s+',' ',re.search(r'<svg[^>]*>(.*)</svg>',rd(ic+n+'.svg'),re.S)[1]).strip()+'</symbol>' for n in have)+'</svg>'

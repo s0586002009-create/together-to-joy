@@ -320,6 +320,8 @@ function aboutOf(x,site){const F="font-family:Arial,'Segoe UI',sans-serif;color:
 const tCtx=x=>({זוג:x.who||'משפחה יקרה',סכום:x.amt>0?mNis(x.amt):'',חודש:x.month||'',קופה:x.fundName||'',חתונה:x.ev||'החתונה הבאה',נצבר:x.sum>0?mNis(x.sum):'',יעד:x.goal>0?mNis(x.goal):'',נשאר:x.goal>0&&x.sum>=0?mNis(Math.max(0,x.goal-x.sum)):'',נקודה:x.at>0?mNis(x.at):'',תאריך:x.dt||'',אתר:'together-to-joy.chemed.workers.dev'});
 // כפתור של תזכורת: כל זוג עם הסכום שלו
 const depBtn=a=>a>0?`כן, הפקדנו ${mNis(a)}`:'כן, הפקדנו';
+// מה יש בתזכורת: שורה, כפתור עם הסכום שלהם, וקיצור לסכום אחר
+const depBits=a=>a>0?{hint:'כבר הפקדתם? לחיצה אחת כאן, וזה מתעדכן לבד:',btn:depBtn(a),btn2:'הפקדתם סכום אחר? לעדכון כאן'}:{btn:depBtn(a),btn2:'לכניסה לאתר'};
 const MTEXT={
   // הודעה שהמנהל כתב
   note:x=>[x.subj||x.fundName||'TogetherToJoy',[],x.btn||'כניסה לקופה',x.who?`שלום ${x.who},`:'שלום,'],
@@ -335,8 +337,8 @@ const MTEXT={
 function mailOf(x,site){if(x.kind==='about')return aboutOf(x,site);const [subj0,lines0,btn0,title]=MTEXT[x.kind](x),btn=x.btn||btn0,lines=(x.own?String(x.own).split('\n'):lines0).filter(l=>l.trim()),off=x.tok?`${site}/off/${x.tok}`:'',subject=x.subj||subj0,ans=x.replyTo?'רוצים לשאול משהו? פשוט תשיבו למייל הזה.':'';
   const link=x.href||`${site}/${x.fund?`#/${MGO[x.kind==='task'?x.k:x.kind]||'home'}?f=${x.fund}`:''}`,f="font-family:Arial,'Segoe UI',sans-serif;color:#3b2415;text-align:right;";
   return{to:x.to,subject,name:x.from||'TogetherToJoy - שמחות בלב שמח',...(x.replyTo?{replyTo:x.replyTo}:{}),
-    text:[title||subject,'',...lines,'',`${btn}: ${link}`,...(x.link2?[`${x.btn2}: ${x.link2}`]:[]),...(ans?['',ans]:[]),...(off?['',`להפסקת המיילים: ${off}`]:[])].join('\n'),
-    html:`<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8"></head><body style="margin:0;background:#f8eee2"><table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" style="background:#f8eee2"><tr><td align="center" style="padding:24px 12px"><table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff"><tr><td style="background:#3b2415;padding:16px 28px"><table role="presentation" dir="rtl" cellpadding="0" cellspacing="0"><tr><td style="padding-left:12px"><img src="${site}/icon-192.png" width="52" height="52" alt="" style="display:block;border:0"></td><td style="${f}color:#fdf6ec;font-size:20px;font-weight:bold"><span dir="ltr">TogetherToJoy</span><div style="font-size:14px;font-weight:normal;color:#e8ac7a">שמחות בלב שמח</div></td></tr></table></td></tr><tr><td style="padding:28px;${f}font-size:17px;line-height:1.6"><div style="font-size:23px;font-weight:bold;line-height:1.35;margin-bottom:12px">${mEsc(title||subject)}</div>${lines.map(l=>`<div style="margin-bottom:8px">${mEsc(l)}</div>`).join('')}<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:20px"><tr><td style="background:#e8ac7a;border-radius:12px"><a href="${link}" style="display:inline-block;padding:13px 28px;${f}font-size:17px;font-weight:bold;text-decoration:none">${btn}</a></td></tr></table>${x.link2?`<div style="margin-top:14px;font-size:15px"><a href="${x.link2}" style="color:#7a6250">${x.btn2}</a></div>`:''}</td></tr><tr><td style="padding:16px 28px 22px;border-top:1px solid #ead9c6;${f}font-size:14px;line-height:1.6;color:#7a6250">${x.fundName?`<div>${mEsc(x.fundName)}</div>`:''}${ans?`<div>${ans}</div>`:''}${off?`<a href="${off}" style="color:#7a6250">להפסקת המיילים מהקופה הזאת</a>`:x.test?'זה מייל ניסיון.':''}</td></tr></table></td></tr></table></body></html>`};}
+    text:[title||subject,'',...lines,'',...(x.hint?[x.hint]:[]),`${btn}: ${link}`,...(x.link2?[`${x.btn2}: ${x.link2}`]:[]),...(ans?['',ans]:[]),...(off?['',`להפסקת המיילים: ${off}`]:[])].join('\n'),
+    html:`<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8"></head><body style="margin:0;background:#f8eee2"><table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" style="background:#f8eee2"><tr><td align="center" style="padding:24px 12px"><table role="presentation" dir="rtl" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff"><tr><td style="background:#3b2415;padding:16px 28px"><table role="presentation" dir="rtl" cellpadding="0" cellspacing="0"><tr><td style="padding-left:12px"><img src="${site}/icon-192.png" width="52" height="52" alt="" style="display:block;border:0"></td><td style="${f}color:#fdf6ec;font-size:20px;font-weight:bold"><span dir="ltr">TogetherToJoy</span><div style="font-size:14px;font-weight:normal;color:#e8ac7a">שמחות בלב שמח</div></td></tr></table></td></tr><tr><td style="padding:28px;${f}font-size:17px;line-height:1.6"><div style="font-size:23px;font-weight:bold;line-height:1.35;margin-bottom:12px">${mEsc(title||subject)}</div>${lines.map(l=>`<div style="margin-bottom:8px">${mEsc(l)}</div>`).join('')}${x.hint?`<div style="margin-top:20px">${mEsc(x.hint)}</div>`:''}<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:${x.hint?8:20}px"><tr><td style="background:#e8ac7a;border-radius:12px"><a href="${link}" style="display:inline-block;padding:13px 28px;${f}font-size:17px;font-weight:bold;text-decoration:none">${btn}</a></td></tr></table>${x.link2?`<div style="margin-top:14px;font-size:${x.hint?16:15}px"><a href="${x.link2}" style="color:${x.hint?'#3b2415':'#7a6250'}">${x.btn2}</a></div>`:''}</td></tr><tr><td style="padding:16px 28px 22px;border-top:1px solid #ead9c6;${f}font-size:14px;line-height:1.6;color:#7a6250">${x.fundName?`<div>${mEsc(x.fundName)}</div>`:''}${ans?`<div>${ans}</div>`:''}${off?`<a href="${off}" style="color:#7a6250">להפסקת המיילים מהקופה הזאת</a>`:x.test?'זה מייל ניסיון.':''}</td></tr></table></td></tr></table></body></html>`};}
 
 // ═══ ספריית הנוסחים. לכל סוג שלושה סגנונות, ולכל סגנון כמה אפשרויות. המנהל הכללי יכול לשנות הכול מהאתר ═══
 // מילים בסוגריים מסולסלים מתמלאות לבד לכל נמען. שורה שאין לה ערך, או שהנמען לא אמור לראות את הסכום שבה, יורדת
@@ -346,66 +348,70 @@ const TGROUP={dep:'הפקדות',fam:'המשפחה',joy:'שמחות',mkt:'לספ
 const tpT=(g,t,warm,formal,fun)=>({g,t,warm,formal,fun});
 const TPL={
 remind:tpT('dep','תזכורת להפקדה',
- [['תזכורת קטנה: ההפקדה של {חודש} 😊','עוד לא ראינו את ההפקדה שלכם לחודש {חודש}.\nכבר הפקדתם? רק תעדכנו וזהו.\nואם עוד לא, עכשיו זה זמן טוב.'],['ההפקדה של {חודש} מחכה לכם 💛','אם ההפקדה של {חודש} כבר נכנסה, לחיצה אחת ואנחנו מסודרים.\nתודה שאתם שותפים.'],['רק לוודא שלא שכחנו','חודש {חודש} כבר כאן, וההפקדה שלכם עוד לא רשומה.\nאם נוח לכם עכשיו, זה לוקח חצי דקה.']],
+ [['ההפקדה של {חודש} 💛','חודש חדש, ושוב זוכים להפקיד ל{קופה}.\nתודה שאתם איתנו!'],['תזכורת קטנה: ההפקדה של {חודש} 😊','עוד לא ראינו את ההפקדה שלכם לחודש {חודש}.\nכבר הפקדתם? רק תעדכנו וזהו.\nואם עוד לא, עכשיו זה זמן טוב.'],['ההפקדה של {חודש} מחכה לכם 💛','אם ההפקדה של {חודש} כבר נכנסה, לחיצה אחת ואנחנו מסודרים.\nתודה שאתם שותפים.'],['רק לוודא שלא שכחנו','חודש {חודש} כבר כאן, וההפקדה שלכם עוד לא רשומה.\nאם נוח לכם עכשיו, זה לוקח חצי דקה.']],
  [['תזכורת: הפקדה לחודש {חודש}','טרם נרשמה הפקדתכם לחודש {חודש}.\nנודה לעדכון לאחר ביצוע ההפקדה.'],['עדכון הפקדה לחודש {חודש}','ברישומי הקופה לא מופיעה הפקדה לחודש {חודש}.\nאם ההפקדה בוצעה, נא לאשר בלחיצה.']],
  [['ההפקדה של {חודש} שואלת איפה אתם 😄','היא יושבת לבד, מסתכלת על הדלת.\nלחיצה אחת, והיא כבר לא לבד.'],['דפיקה קטנה בדלת 🚪','זאת רק התזכורת של {חודש}.\nלא נכנסת, לא שותה כלום, רק שואלת אם הפקדתם.'],['החופה חסרה חוט אחד 🧵','ספרנו פעמיים. החוט שלכם של {חודש} עוד לא הגיע.\nמבטיחים לארוג אותו במקום טוב.']]),
 receipt:tpT('dep','אישור הפקדה',
- [['ההפקדה שלכם נרשמה 💛','קיבלנו ורשמנו: {סכום} לחודש {חודש}.\nתודה רבה, ושנזכה לשמוח יחד.'],['נכנס, תודה! 💛','{סכום} של {חודש} כבר בקופה.\nכל הפקדה מקרבת אותנו.']],
+ [['ההפקדה שלכם נרשמה 💛','גם החודש זכיתם להפקיד ל{קופה}.\n{סכום} לחודש {חודש} כבר בקופה.\nתודה רבה!'],['ההפקדה שלכם נרשמה 💛','קיבלנו ורשמנו: {סכום} לחודש {חודש}.\nתודה רבה, ושנזכה לשמוח יחד.'],['נכנס, תודה! 💛','{סכום} של {חודש} כבר בקופה.\nכל הפקדה מקרבת אותנו.']],
  [['אישור הפקדה: {חודש}','הפקדתכם לחודש {חודש} בסך {סכום} נרשמה בקופה.\nתודה על שותפותכם.'],['אישור רישום הפקדה','נרשמה הפקדה בסך {סכום} עבור חודש {חודש}.\nהודעה זו נשלחת כאישור.']],
  [['נחת בשלום 🛬','ההפקדה של {חודש}, {סכום}, נחתה בקופה בלי עיכובים.\nהמזוודות הגיעו כולן.'],['יש! עוד חוט בחופה 🧵','{סכום} נארגו הרגע.\nהחופה מוסרת ד״ש.']]),
 month:tpT('dep','סיכום חודשי',
- [['מה היה לנו ב{חודש}','עוד חודש יפה מאחורינו.\nכבר נצברו {נצבר} מתוך {יעד}.\nתודה לכל מי שהפקיד.'],['{חודש} בקצרה 💛','הקופה ממשיכה לגדול, בזכות כולכם.\nנשארו {נשאר} עד היעד.']],
+ [['גם החודש זכינו 💛','גם החודש זכינו להפקיד יחד ל{קופה}.\nעד היום נצברו {נצבר}.\nכל זוג והחלק שלו, וביחד זה סכום יפה מאוד.'],['מה היה לנו ב{חודש}','עוד חודש יפה מאחורינו.\nכבר נצברו {נצבר} מתוך {יעד}.\nתודה לכל מי שהפקיד.'],['{חודש} בקצרה 💛','הקופה ממשיכה לגדול, בזכות כולכם.\nנשארו {נשאר} עד היעד.']],
  [['סיכום חודש {חודש}','להלן מצב הקופה:\nנצבר: {נצבר}\nיעד: {יעד}\nיתרה ליעד: {נשאר}'],['דוח חודשי: {קופה}','חודש {חודש} נסגר.\nסך הכול בקופה: {נצבר}.\nתודה על ההתמדה.']],
  [['חדשות {חודש}: הקופה גדלה 📰','הכתב שלנו בקופה מדווח: {נצבר} כבר בפנים.\nנשארו {נשאר}. מזג האוויר: שמח.'],['הקופה עלתה במשקל 😄','וזה הדבר היחיד שאנחנו שמחים שעולה במשקל.\nכבר {נצבר}, בלי עין הרע.']]),
 almost:tpT('dep','חסר עוד קצת',
- [['עוד קצת והגענו 😊','נשארו רק {נשאר} ל{חתונה}.\nמי שיכול להוסיף קצת החודש, זה הזמן.'],['אנחנו ממש קרובים 💛','הדרך הארוכה כבר מאחורינו, ונשארו {נשאר}.\nבואו נסיים את זה יחד.']],
+ [['כבר רואים את היעד 💛','נשארו {נשאר}, וזהו.\nמי שמתאים לו להוסיף קצת, זה הזמן היפה לזה.'],['עוד קצת והגענו 😊','נשארו רק {נשאר} ל{חתונה}.\nמי שיכול להוסיף קצת החודש, זה הזמן.'],['אנחנו ממש קרובים 💛','הדרך הארוכה כבר מאחורינו, ונשארו {נשאר}.\nבואו נסיים את זה יחד.']],
  [['לקראת השלמת היעד','הקופה קרובה ליעד. היתרה: {נשאר}.\nנודה לכל מי שיכול להוסיף על ההפקדה הרגילה.'],['עדכון: נותרה יתרה קטנה','עד השלמת היעד נותרו {נשאר}.\nכל תוספת תתקבל בברכה.']],
  [['אנחנו כבר מריחים את הקינוח 🍰','נשארו {נשאר} עד היעד.\nמישהו אמר קומה נוספת לעוגה?'],['הסיבוב האחרון! 🏁','עוד {נשאר} ואנחנו בקו הסיום.\nמי שיש לו עוד קצת אוויר, זה הרגע.']]),
 up:tpT('dep','הצעה להגדיל הוראת קבע',
- [['אולי להוסיף קצת להוראת הקבע?','היום אתם מפקידים {סכום} בחודש, ותודה על כל שקל.\nאם מתאים לכם להוסיף, אפילו קצת, זה מצטבר יפה.\nואם לא, הכול בסדר גמור.'],['רעיון קטן 💡','תוספת של 50 ₪ בחודש היא 600 ₪ בשנה.\nאם זה מתאים לכם, אפשר לעדכן בלחיצה.']],
+ [['רעיון קטן 💡','גם תוספת קטנה בכל חודש מצטברת לסכום יפה עד החתונה.\nמתאים לכם? אפשר לעדכן בלחיצה.\nואם לא, גם ככה אתם שותפים מלאים.'],['אולי להוסיף קצת להוראת הקבע?','היום אתם מפקידים {סכום} בחודש, ותודה על כל שקל.\nאם מתאים לכם להוסיף, אפילו קצת, זה מצטבר יפה.\nואם לא, הכול בסדר גמור.'],['רעיון קטן 💡','תוספת של 50 ₪ בחודש היא 600 ₪ בשנה.\nאם זה מתאים לכם, אפשר לעדכן בלחיצה.']],
  [['הצעה לעדכון הוראת הקבע','הוראת הקבע שלכם עומדת כיום על {סכום} בחודש.\nמי שמעוניין להגדיל את הסכום יכול להגיש בקשה בלחיצה.'],['עדכון סכום חודשי','לקראת {חתונה} ניתן לעדכן את סכום ההפקדה החודשי.\nהעדכון ייכנס לתוקף לאחר אישור מנהל הקופה.']],
  [['הוראת הקבע שלכם רוצה לגדול 🌱','היא כבר התרגלה ל-{סכום}, ושואלת אם יש מידה יותר גדולה.\nאם לא מתאים, היא לא נעלבת.'],['כוס קפה אחת פחות ☕','50 ₪ בחודש זה בערך שלוש כוסות קפה.\nהקופה מבטיחה לא לספר לקפה.']]),
 invite:tpT('fam','הזמנה לקופה',
- [['הזמנה לקופה: {קופה}','צורפת לקופה "{קופה}".\nנכנסים לאתר ולוחצים "כניסה עם Google", עם כתובת המייל הזאת.'],['שמרנו לכם מקום 💛','פתחנו קופה משפחתית, "{קופה}", ואתם כבר רשומים בה.\nנכנסים עם Google, עם כתובת המייל הזאת, ורואים הכול.']],
+ [['שמחים שאתם איתנו 💛','פתחנו קופה משפחתית, "{קופה}", ושמרנו לכם בה מקום.\nנכנסים עם Google, עם כתובת המייל הזאת, וזהו.'],['הזמנה לקופה: {קופה}','צורפת לקופה "{קופה}".\nנכנסים לאתר ולוחצים "כניסה עם Google", עם כתובת המייל הזאת.'],['שמרנו לכם מקום 💛','פתחנו קופה משפחתית, "{קופה}", ואתם כבר רשומים בה.\nנכנסים עם Google, עם כתובת המייל הזאת, ורואים הכול.']],
  [['הצטרפות לקופה: {קופה}','כתובת מייל זו צורפה לקופה "{קופה}".\nהכניסה לאתר באמצעות "כניסה עם Google" עם אותה כתובת.']],
  [['הוזמנתם, ואין צורך להביא עוגה 🎂','הקופה "{קופה}" פתוחה, והשם שלכם כבר על הדלת.\nנכנסים עם Google, עם כתובת המייל הזאת.']]),
 welcome:tpT('fam','ברוכים הבאים לזוג חדש',
- [['ברוכים הבאים! 💛','איזה כיף שהצטרפתם ל"{קופה}".\nכל אחד נותן כמה שמתאים לו, ויחד זה מצטבר.'],['מזל טוב, ועכשיו גם שותפים 😊','שמחים שאתם איתנו.\nבאתר אפשר לראות את ההפקדות שלכם, ולעדכן בלחיצה.']],
+ [['ברוכים הבאים! 💛','מזל טוב, ואיזה כיף שהצטרפתם!\nמעכשיו אתם חלק מ{קופה}, כל אחד כמה שמתאים לו.'],['ברוכים הבאים! 💛','איזה כיף שהצטרפתם ל"{קופה}".\nכל אחד נותן כמה שמתאים לו, ויחד זה מצטבר.'],['מזל טוב, ועכשיו גם שותפים 😊','שמחים שאתם איתנו.\nבאתר אפשר לראות את ההפקדות שלכם, ולעדכן בלחיצה.']],
  [['ברוכים הבאים לקופה','צורפתם לקופה "{קופה}".\nניתן לעדכן הפקדות ולצפות בנתונים באתר.']],
  [['ברוכים הבאים לחבורה 🎉','הדרישות פשוטות: לשמוח.\nעל השאר נסתדר יחד.'],['יש לנו שחקן חיזוק! 💪','הקופה "{קופה}" בדיוק חיפשה אתכם.\nהחוט שלכם בחופה כבר מוכן.']]),
 thank1:tpT('fam','תודה אישית',
- [['תודה לכם 💛','רצינו רק להגיד תודה.\nההתמדה שלכם, חודש אחרי חודש, עושה את כל ההבדל.'],['ראינו, והתרגשנו','לא תמיד אומרים, אז הנה: תודה רבה לכם על השותפות.']],
+ [['רצינו להגיד לכם תודה 💛','חודש אחרי חודש אתם שם, וזה ממש לא מובן מאליו.\nתודה רבה מכולנו.'],['תודה לכם 💛','רצינו רק להגיד תודה.\nההתמדה שלכם, חודש אחרי חודש, עושה את כל ההבדל.'],['ראינו, והתרגשנו','לא תמיד אומרים, אז הנה: תודה רבה לכם על השותפות.']],
  [['תודה על שותפותכם','בשם המשפחה, תודה על ההפקדות הקבועות ועל ההתמדה.']],
  [['תעודת הצטיינות 🏅','אחרי דיון קצר, הוועדה החליטה פה אחד:\nאתם אלופים.\nהתעודה במייל, המדליה בדמיון.']]),
 free:tpT('fam','הודעה חופשית',[['','']],[['','']],[['','']]),
 rosh:tpT('fam','ברכה ועדכון קצר',
- [['חודש טוב! 💛','שיהיה חודש של בשורות טובות.\nוהקופה? ממשיכה לגדול, ברוך השם.']],
+ [['חודש טוב לכולם! 💛','שיהיה חודש של בשורות טובות ושמחות.\nובינתיים הקופה ממשיכה לגדול, בזכותכם.'],['חודש טוב! 💛','שיהיה חודש של בשורות טובות.\nוהקופה? ממשיכה לגדול, ברוך השם.']],
  [['ברכת חודש טוב','איחולים לחודש טוב ומבורך לכל המשפחה.']],
  [['חודש טוב וקופה שמנה 😄','שיהיה חודש קל, עם בשורות טובות, ועם חניה ליד הבית.']]),
 goal:tpT('joy','הגענו ליעד',
- [['הגענו ליעד! 🎉','מזל טוב! הקופה מלאה.\nתודה לכולם. מפקידים יחד, שמחים יחד.']],
+ [['ברוך השם, הגענו ליעד! 🎉','כל זוג הוסיף את שלו, והנה הקופה מלאה.\nתודה לכולם, ושנזכה להיפגש תמיד בשמחות.'],['הגענו ליעד! 🎉','מזל טוב! הקופה מלאה.\nתודה לכולם. מפקידים יחד, שמחים יחד.']],
  [['היעד הושלם','שמחים לעדכן שהקופה הגיעה ליעד.\nתודה לכל השותפים.']],
  [['יש! הקופה מלאה עד התקרה 🎉','החופה ארוגה, והחוטים מבקשים יום חופש.\nכל הכבוד לכולם!']]),
 bonus:tpT('joy','יוצאים לבונוס',
- [['הגענו ליעד, ועכשיו מדליקים אורות ✨','נשאר עוד זמן עד {חתונה}, אז כל סכום נוסף מדליק עוד נורה מעל החופה.\nהכול תוספת, בלי לחץ.']],
+ [['ממשיכים עוד קצת ✨','את היעד כבר השלמנו, ומכאן כל הפקדה היא תוספת לשמחה.'],['הגענו ליעד, ועכשיו מדליקים אורות ✨','נשאר עוד זמן עד {חתונה}, אז כל סכום נוסף מדליק עוד נורה מעל החופה.\nהכול תוספת, בלי לחץ.']],
  [['יעד נוסף לקופה','לאחר השלמת היעד, ההפקדות עד {חתונה} ייזקפו ליעד נוסף.\nההשתתפות כרגיל, לפי רצון.']],
  [['נשארו נורות, חבל על החשמל 💡','היעד כבר בכיס, אבל יש לנו חוט שלם של נורות כבויות.\nמי מדליק את הראשונה?']]),
 engaged:tpT('joy','מזל טוב, יש אירוסין',
- [['מזל טוב! 🎉','יש אירוסין במשפחה, ומעכשיו חוסכים ל{חתונה}.\nשתהיה שעה טובה ומוצלחת!']],
+ [['מזל טוב! יש לנו אירוסין 🎉','איזו שמחה! מעכשיו חוסכים ל{חתונה}.\nשיזכו לבנות בית נאמן בישראל.'],['מזל טוב! 🎉','יש אירוסין במשפחה, ומעכשיו חוסכים ל{חתונה}.\nשתהיה שעה טובה ומוצלחת!']],
  [['מזל טוב לרגל האירוסין','בשעה טובה. מעתה נחסוך יחד ל{חתונה}.']],
  [['זה לא תרגיל: יש אירוסין! 🎉','מי שמחפש סיבה לקנות חליפה, הנה היא.\nמעכשיו חוסכים ל{חתונה}. בשעה טובה!']]),
 near:tpT('joy','החתונה מתקרבת',
- [['החתונה מתקרבת! 💛','עוד 3 חודשים ל{חתונה}, בעזרת השם.\nמי שיכול להוסיף קצת בחודשים האלה, זה הזמן.']],
+ [['החתונה מתקרבת! 💛','עוד 3 חודשים ל{חתונה}, בעזרת השם.\n{תאריך}\nמי שמתאים לו להוסיף קצת בחודשים האלה, זה הזמן.'],['החתונה מתקרבת! 💛','עוד 3 חודשים ל{חתונה}, בעזרת השם.\nמי שיכול להוסיף קצת בחודשים האלה, זה הזמן.']],
  [['שלושה חודשים לחתונה','בעוד כשלושה חודשים תתקיים, בעזרת השם, {חתונה}.\n{תאריך}\nנודה על כל תוספת בתקופה זו.']],
  [['עוד 3 חודשים, ומישהו עוד לא בחר עניבה 👔','{חתונה} ממש מעבר לפינה, בעזרת השם.\n{תאריך}\nמי שיכול להוסיף קצת, זה הזמן. העניבה יכולה לחכות.']]),
 thanks:tpT('joy','תודה אחרי החתונה',
- [['תודה לכולם! 💛','זכינו לשמוח יחד.\nשנזכה תמיד לשמוח יחד.']],
+ [['תודה לכולם 💛','זכינו לשמוח, וזכינו להיות שותפים.\nתודה לכל זוג, ושנמשיך להיפגש בשמחות.'],['תודה לכולם! 💛','זכינו לשמוח יחד.\nשנזכה תמיד לשמוח יחד.']],
  [['תודה לכל השותפים','תודה על השותפות לקראת {חתונה}.\nשנזכה להיפגש תמיד בשמחות.']],
  [['רקדנו, אכלנו, והרגליים כואבות 😄','תודה לכל מי שארג איתנו את החופה.\nנפגשים בשמחה הבאה, בנעליים נוחות.']]),
-mile_first:tpT('joy','נקודת ציון ראשונה',null,[['הקופה הגיעה ל-{נקודה}','זוהי נקודת הציון הראשונה של הקופה. תודה לכולם.']],[['{נקודה}! מי היה מאמין 😄','התחלנו מאפס, וכבר יש לנו {נקודה}.\nהאפס מוסר שהוא לא מתגעגע.']]),
-mile_step:tpT('joy','נקודת ציון',null,[['הקופה הגיעה ל-{נקודה}','צעד נוסף בדרך ל{חתונה}. תודה לכל השותפים.']],[['עברנו את {נקודה} בלי לעצור 🚗','התחנה הבאה כבר באופק.\nנא להדק חגורות ולהמשיך להפקיד.']]),
-mile_half:tpT('joy','חצי הדרך',null,[['מחצית היעד הושלמה','נצברו {נצבר} מתוך {יעד}. תודה לכל השותפים.']],[['חצי חופה כבר עומדת 💪','כבר {נצבר}.\nעכשיו רק צריך את החצי השני, כדי שלא יירטב מהגשם.']]),
-mile_near:tpT('joy','לקראת הסוף',null,[['הקופה קרובה ליעד','נותרו {נשאר} עד להשלמת היעד.']],[['כמעט! אל תזוזו 😄','נשארו רק {נשאר}.\nמי שהתיישב לנוח, עוד רגע יש סיבה לקום לרקוד.']]),
+mile_first:tpT('joy','נקודת ציון ראשונה',
+ [['התחלנו יפה! 🎉','כבר {נקודה} בקופה. ככה נראית התחלה טובה.']],[['הקופה הגיעה ל-{נקודה}','זוהי נקודת הציון הראשונה של הקופה. תודה לכולם.']],[['{נקודה}! מי היה מאמין 😄','התחלנו מאפס, וכבר יש לנו {נקודה}.\nהאפס מוסר שהוא לא מתגעגע.']]),
+mile_step:tpT('joy','נקודת ציון',
+ [['הגענו ל-{נקודה}! 🎉','עוד צעד יפה לקראת השמחה. תודה לכולם!']],[['הקופה הגיעה ל-{נקודה}','צעד נוסף בדרך ל{חתונה}. תודה לכל השותפים.']],[['עברנו את {נקודה} בלי לעצור 🚗','התחנה הבאה כבר באופק.\nנא להדק חגורות ולהמשיך להפקיד.']]),
+mile_half:tpT('joy','חצי הדרך',
+ [['חצי כבר מאחורינו! 🎉','מי שמסתכל אחורה רואה כמה זכינו לעשות יחד.']],[['מחצית היעד הושלמה','נצברו {נצבר} מתוך {יעד}. תודה לכל השותפים.']],[['חצי חופה כבר עומדת 💪','כבר {נצבר}.\nעכשיו רק צריך את החצי השני, כדי שלא יירטב מהגשם.']]),
+mile_near:tpT('joy','לקראת הסוף',
+ [['עוד רגע שם 💛','היעד כבר ממש קרוב. ממשיכים יחד עד הסוף!']],[['הקופה קרובה ליעד','נותרו {נשאר} עד להשלמת היעד.']],[['כמעט! אל תזוזו 😄','נשארו רק {נשאר}.\nמי שהתיישב לנוח, עוד רגע יש סיבה לקום לרקוד.']]),
 order:tpT('dep','למנהל: הוראות הקבע נכנסו?',
  [['הוראות הקבע של {חודש} נכנסו?','לפי הרישום: {סכום}.\nלחיצה אחת מאשרת בקופה, ושולחת לכולם אישור במייל.']],
  [['אישור הוראות קבע: {חודש}','סך הוראות הקבע לחודש {חודש}: {סכום}.\nנא לאשר את קליטתן. לאחר האישור יישלח אישור לכל השותפים.']],
@@ -919,12 +925,12 @@ function pRemind(){const t=state.todo,due=checkDue();return `<p class="mu">הת�
 // מיילים אוטומטיים. מוצג רק כשהשרת אומר שהשליחה מוכנה
 const MSET={on:'לשלוח מיילים אוטומטיים מהאתר',remind:'תזכורת חודשית למי שעוד לא עדכן',mile:'נקודות ציון: הגענו ל…',goal:'הגענו ליעד',engaged:'מזל טוב, יש אירוסין',near:'3 חודשים לפני החתונה',thanks:'תודה אחרי החתונה',todo:'תזכורות למנהלים',order:'לשאול אותי אם הוראות הקבע נכנסו',reply:'מי שמשיב למייל, התשובה תגיע למנהל'};
 const myName=()=>{const p=mineP();return[p?.husbandName,p?.familyName].filter(Boolean).join(' ')||p?.name||session.name||'';},byName=v=>senderName(v,myName(),state.fundName,state.mails?.byText);
-const OWN=['remind','mile','goal','engaged','near','thanks'],mSample=k=>{const p=mineP()||state.participants[0],M=state.mails;return{kind:k,k:'step',at:M.points[0]||M.step||10000,sum:fundTotal(),goal:state.goal,ev:eventName()||soonName(),month:curLabel().split(' ')[0],...(k==='remind'?{btn:depBtn(p?usual(state,p.id):0),link2:'#',btn2:'לכניסה לאתר'}:{}),who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'',fundName:state.fundName,own:M.own[k],from:byName(M.by)};};
+const OWN=['remind','mile','goal','engaged','near','thanks'],mSample=k=>{const p=mineP()||state.participants[0],M=state.mails;return{kind:k,k:'step',at:M.points[0]||M.step||10000,sum:fundTotal(),goal:state.goal,ev:eventName()||soonName(),month:curLabel().split(' ')[0],...(k==='remind'?{...depBits(p?usual(state,p.id):0),link2:'#'}:{}),who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'',fundName:state.fundName,own:M.own[k],from:byName(M.by)};};
 function autoMails(){if(!session.mails)return '';const m=state.mails,c=k=>`<label class="chk"><input type="checkbox" id="ma-${k}" ${m[k]?'checked':''} onchange="setMails('${k}',this.checked)"> ${MSET[k]}</label>`,
   st=m.points.length?'x':String(m.step),steps=`<div class="mstep">${fld('כל כמה?',`<select id="ma-step" class="in" onchange="setStep(this.value)">${[['5000','כל 5,000 ₪'],['10000','כל 10,000 ₪'],['20000','כל 20,000 ₪'],['0','רק חצי הדרך ולקראת הסוף'],['x','סכומים שאבחר']].map(([v,t])=>`<option value="${v}" ${st===v?'selected':''}>${t}</option>`).join('')}</select>`)}${m.points.length?fld('הסכומים, עם רווח ביניהם',`<input id="ma-points" class="in" inputmode="numeric" value="${m.points.join(' ')}" onchange="setPoints(this.value)">`):''}</div>`,
   own=k=>`<details class="mown"><summary>${m.own[k]?'הנוסח שלי':'הנוסח'}</summary><textarea class="in" id="mo-${k}" rows="4" maxlength="400" aria-label="הנוסח של ${MSET[k]}" onchange="setOwn('${k}',this.value)">${A(m.own[k]||mDef(k))}</textarea><div class="flx"><button class="link" onclick="showMail('${k}')">איך זה ייראה</button>${m.own[k]?`<button class="link" onclick="setOwn('${k}','')">חזרה לנוסח הרגיל</button>`:''}</div></details>`;
   return `<section class="sec" id="autoM"><h2>מיילים אוטומטיים</h2><p class="mu">יוצאים בבוקר מהכתובת של האתר. בשבת ובחג לא נשלח כלום, וכל אחד יכול להפסיק לעצמו.</p>${c('on')}${m.on?`${OWN.map(k=>c(k)+(m[k]?(k==='mile'?steps:'')+own(k):'')).join('')}<p class="mu sm" style="margin-top:6px">סכומים נשלחים רק למי שרואה באתר את הסכום הכללי.</p>${c('todo')}${c('order')}${fld('סגנון ההודעות',`<select id="ma-tone" class="in" onchange="setTone(this.value)">${Object.entries(TONES).map(([t,n])=>`<option value="${t}" ${m.tone===t?'selected':''}>${n}</option>`).join('')}</select>`)}${byBox()}${c('reply')}<div id="maB"></div>`:''}</section>`;}
-const mAuto=x=>{const k=x.kind==='mile'?'mile_'+(x.k||'step'):x.kind,t=state.mails.tone,L=t!=='warm'||overT[k]?.warm?tplOf(k,t,overT):[];if(!L.length)return x;const c=tCtx({...x,amt:usual(state,mineP()?.id||state.participants[0]?.id)});return{...x,subj:fillT(L[0][0],c),own:x.own||fillT(L[0][1],c)};},mDef=k=>{const x=mSample(k),y=mAuto({...x,own:''});return y.own||(k==='mile'?MTEXT.mile(x):MTEXT[k](x))[1].filter(Boolean).join('\n');};
+const mAuto=x=>{const k=x.kind==='mile'?'mile_'+(x.k||'step'):x.kind,t=state.mails.tone,L=tplOf(k,t,overT);if(!L.length)return x;const c=tCtx({...x,amt:usual(state,mineP()?.id||state.participants[0]?.id)});return{...x,subj:fillT(L[0][0],c),own:x.own||fillT(L[0][1],c)};},mDef=k=>{const x=mSample(k),y=mAuto({...x,own:''});return y.own||(k==='mile'?MTEXT.mile(x):MTEXT[k](x))[1].filter(Boolean).join('\n');};
 function setMails(k,v){change(`מיילים אוטומטיים: ${k==='boss'?'התשובות אל '+v:MSET[k]+(v===true?'':' (כבוי)')}`,()=>{state.mails[k]=v;});}
 function setTone(v){change('סגנון ההודעות: '+TONES[v],()=>{state.mails.tone=v;});}
 // שם השולח: שורה אחת עם "שינוי". מה שבחרו נשמר בקופה, ומופיע לבד גם בפעם הבאה
@@ -1174,7 +1180,7 @@ function mailLinks(){const t=mailPick(),e=encodeURIComponent,to=t.map(e).join(',
 // תצוגה חיה: אותו קוד שבונה את המייל בשרת
 let prevT;const putPrev=(el,m)=>{el.srcdoc=noImg(m.html);};
 function prevMail(){clearTimeout(prevT);prevT=setTimeout(()=>{if(!$('mPrev'))return;const{k}=mArg(),u=users.find(u=>u.email===mailPick()[0]),p=u&&pById(u.participant);
-  putPrev($('mPrev'),mailOf({kind:TPL[k]?.g==='mkt'?'about':'note',subj:fillT(txt($('mSub').value,150),cCtx(u,k))||state.fundName,btn:k==='remind'?depBtn(p?usual(state,p.id):0):BTN[k],...(k==='remind'?{link2:'#',btn2:'לכניסה לאתר'}:{}),own:fillT(txt($('mBody').value,4000,true),cCtx(u,k)),from:byName(state.mails.by),fundName:state.fundName,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:''},location.origin));},150);}
+  putPrev($('mPrev'),mailOf({kind:TPL[k]?.g==='mkt'?'about':'note',subj:fillT(txt($('mSub').value,150),cCtx(u,k))||state.fundName,btn:BTN[k],...(k==='remind'?{...depBits(p?usual(state,p.id):0),link2:'#'}:{}),own:fillT(txt($('mBody').value,4000,true),cCtx(u,k)),from:byName(state.mails.by),fundName:state.fundName,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:''},location.origin));},150);}
 // בשרת יש מנה של 10 בכל פעם, אז רשימה ארוכה יוצאת בכמה מנות
 async function sendMany(path,o,to){let sent=0;const bad=[];for(let i=0;i<to.length;i+=10){const r=await api('POST',path,{...o,to:to.slice(i,i+10)});sent+=r.sent;bad.push(...r.failed);}return{sent,bad};}
 const sentMsg=r=>r.bad.length?`נשלחו ${r.sent}. לא נשלח אל: ${r.bad.join(', ')}`:r.sent===1?'המייל נשלח':`נשלחו ${r.sent} מיילים`;
@@ -1214,7 +1220,7 @@ async function loadTexts(){await loadTpl();if(!$('lib'))return;const card=(k,x)=
     // ארבע נקודות הציון יושבות יחד בשורה אחת
     return `<section class="sec"><h2>${n}</h2>${K.map(x=>!x[0].startsWith('mile_')?one(x):x===M[0]?row('mile','נקודות ציון בדרך ליעד',`<div>${M.map(([k,v])=>`<div data-box="${k}"><h3>${v.t}</h3>${body(k)}</div>`).join('')}</div>`):'').join('')}</section>`;}).join('');}
 // איך המייל ייראה, עם הפרטים האמיתיים של הקופה
-function seeT(k,t,i){const[s,b]=tplOf(k,t,overT)[i],p=mineP()||state.participants[0],c={...cCtx(p&&{participant:p.id,amounts:true},k),נקודה:nis(k==='mile_half'&&state.goal?state.goal/2:k==='mile_near'&&state.goal?state.goal*.8:state.mails.points[0]||state.mails.step||10000)},mkt=TPL[k].g==='mkt';popMail(mailOf({kind:mkt?'about':'note',subj:fillT(s,c)||state.fundName,own:fillT(b,c),btn:BTN[k],...(k==='remind'?{btn:depBtn(p?usual(state,p.id):0)}:{}),from:byName(mkt?'both':state.mails.by),fundName:state.fundName,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:''},location.origin));}
+function seeT(k,t,i){const[s,b]=tplOf(k,t,overT)[i],p=mineP()||state.participants[0],c={...cCtx(p&&{participant:p.id,amounts:true},k),נקודה:nis(k==='mile_half'&&state.goal?state.goal/2:k==='mile_near'&&state.goal?state.goal*.8:state.mails.points[0]||state.mails.step||10000)},mkt=TPL[k].g==='mkt';popMail(mailOf({kind:mkt?'about':'note',subj:fillT(s,c)||state.fundName,own:fillT(b,c),btn:BTN[k],...(k==='remind'?{...depBits(p?usual(state,p.id):0),link2:'#'}:{}),from:byName(mkt?'both':state.mails.by),fundName:state.fundName,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:''},location.origin));}
 function copyT(k,t,i){const[s,b]=tplOf(k,t,overT)[i],c=cCtx();copy([fillT(s,c),fillT(b,c),...(TPL[k].g==='mkt'||k==='invite'?['',site()]:[])].join('\n'));}
 function useT(k,t,i){toneSel=t;cVar=i;const own=TPL[k].g==='mkt'&&session.owner;go(own?'tell':'mail',own?null:k);if(own)tellT(k,i);}
 function editT(k,t,i){const L0=tplOf(k,t,overT),[s,b]=L0[i]||['',''],el=document.querySelector(`[data-box="${k}"]`),d=document.createElement('div');document.querySelector('.ted')?.remove();d.className='ted';d.innerHTML=`${fld(`נושא, ${TONES[t]}`,`<input id="eS" class="in" maxlength="150" value="${A(s)}">`)}${fld('ההודעה',`<textarea id="eB" class="in" rows="5" maxlength="3000">${A(b)}</textarea>`)}<div class="acts" style="margin-top:12px"><button class="btn" id="eGo">שמירה לכולם</button><button class="btn soft" id="eNo">ביטול</button></div>${i<L0.length&&L0.length>1?'<button class="link" id="eDel">מחיקת הנוסח</button>':''}`;

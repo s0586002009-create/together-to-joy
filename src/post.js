@@ -1,6 +1,6 @@
 // ═══ מיילים אוטומטיים: מה צריך לצאת היום, איך המייל נראה, ושליחה דרך תיבת האתר ═══
 import {tplOf,fillT} from './texts.js';
-import {mailOf,tCtx,senderName,depBtn,mEsc as esc} from './mailtext.js';
+import {mailOf,tCtx,senderName,depBits,mEsc as esc} from './mailtext.js';
 import {clean,monthKey,curLabel,isoDay,autoFill,reached,usual,deposit,monthLabel,ordersDue,ordersOf,confirmOrders,weekD,showD} from './shared.js';
 export const DAILY=90;
 const DAY=864e5,BATCH=10;
@@ -49,7 +49,7 @@ export async function relay(box,m){let r;
   return j.ok?{ok:true,left:j.left}:{ok:false,retry:true,stop:j.error!=='to',error:String(j.error||'').slice(0,120)};}
 // הסגנון שהמשפחה בחרה, והשינויים של המנהל הכללי. נוסח שהמשפחה כתבה בעצמה קודם לכול
 export const overTpl=async env=>{try{return JSON.parse(await siteGet(env,'tpl')||'{}');}catch{return{};}};
-export function toneIt(x,over){const k=x.kind==='mile'?'mile_'+x.k:x.kind,L=x.tone!=='warm'||over?.[k]?.warm?tplOf(k,x.tone||'warm',over):[];if(!L.length)return x;const [s,b]=L[(x.ts||0)%L.length],c=tCtx(x);return{...x,subj:x.subj||fillT(s,c),own:x.own||fillT(b,c)};}
+export function toneIt(x,over){const k=x.kind==='mile'?'mile_'+x.k:x.kind,L=tplOf(k,x.tone||'warm',over);if(!L.length)return x;const [s,b]=L[(x.ts||0)%L.length],c=tCtx(x);return{...x,subj:x.subj||fillT(s,c),own:x.own||fillT(b,c)};}
 const newDo=async(env,v)=>{const t=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');await env.DB.prepare('INSERT INTO site(k,v) VALUES(?,?)').bind('do|'+t,JSON.stringify({...v,till:Date.now()+30*DAY})).run();return t;};
 // רץ כמה פעמים בבוקר, ובכל פעם שולח מנה קטנה
 export async function runMails(env,now=new Date()){
@@ -88,15 +88,18 @@ export async function tellBoss(env,box,site,f){if(await left(env)<1)return;const
   const r=await relay(box,mailOf({kind:'note',subj:pend?`בקשה לפתוח קופה: ${f.name}`:`נפתחה קופה: ${f.name}`,own:`${f.who} (${f.mail}) ${pend?'מבקשים לפתוח':'פתחו'} את הקופה "${f.name}".`,to:o,btn:pend?'לאישור בלחיצה':'לניהול הכללי',href:pend?`${site}/do/${t}`:`${site}/#/owner`},site));if(r.ok)await log(env,f.id);}
 // הקישור "כן, הפקדנו": חתום לכתובת ולחודש אחד, ולכן קישור אחר מהמייל לא פותח אותו
 const sign=async(box,t,k)=>{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(box.key),{name:'HMAC',hash:'SHA-256'},false,['sign']);return[...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(`dep|${t}|${k}`)))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('');};
-export async function depLink(box,site,tok,k,amt,fund){return{btn:depBtn(amt),href:`${site}/dep/${tok}-${k}-${await sign(box,tok,k)}`,link2:`${site}/#/home?f=${fund}`,btn2:'לכניסה לאתר'};}
-export async function depPage(req,env,path){const P=(h,b='')=>page(`<h1>${h}</h1>${b}`),m=/^([0-9a-f]{32})-(\d{1,4})-([0-9a-f]{24})$/.exec(path),old=()=>P('הקישור כבר לא פעיל','<p>אפשר לעדכן את ההפקדה באתר.</p>');if(!m)return old();
-  const k=+m[2],box=await mailBox(env),now=monthKey(curLabel());if(!box.key||m[3]!==await sign(box,m[1],k)||k>now||k<now-1)return old();const q=(s,...a)=>env.DB.prepare(s).bind(...a);
+// הכפתור הראשי נושא את הסכום ונרשם לבד כשהדף נפתח. הקיצור השני פותח תיבה ריקה לסכום אחר
+export async function depLink(box,site,tok,k,amt,fund){const u=`${site}/dep/${tok}-${k}-${await sign(box,tok,k)}`;return{...depBits(amt),href:amt>0?`${u}?a=${amt}`:u,link2:amt>0?`${u}?o=1`:`${site}/#/home?f=${fund}`};}
+export async function depPage(req,env,path,Q=new URLSearchParams()){const P=(h,b='')=>page(`<h1>${h}</h1>${b}`),m=/^([0-9a-f]{32})-(\d{1,4})-([0-9a-f]{24})$/.exec(path),old=()=>P('הקישור כבר לא פעיל','<p>אפשר לעדכן את ההפקדה באתר.</p>');if(!m)return old();
+  const fix=id=>`<p><a href="/#/home?f=${id}">הסכום לא נכון? לתיקון באתר</a></p>`,k=+m[2],box=await mailBox(env),now=monthKey(curLabel());if(!box.key||m[3]!==await sign(box,m[1],k)||k>now||k<now-1)return old();const q=(s,...a)=>env.DB.prepare(s).bind(...a);
   for(let i=0;i<5;i++){const r=await q("SELECT f.id,f.data,f.version,m.participant FROM members m JOIN funds f ON f.id=m.fund WHERE m.mtok=? AND f.status='active'",m[1]).first();if(!r)return old();const s=clean(JSON.parse(r.data)),lab=s.history.find(h=>monthKey(h.label)===k)?.label||monthLabel(k),p=s.participants.find(x=>x.id===r.participant);if(!p)return old();
-    const have=s.history.find(h=>h.label===lab)?.vals[p.id]||0,mon=lab.split(' ')[0],n=v=>v.toLocaleString('en-US')+' ₪';if(have>0)return P('כבר רשום, תודה! 💛',`<p>ההפקדה שלכם ל${mon}: ${n(have)}.</p>`);
-    if(req.method!=='POST')return P(`הפקדתם ב${mon}?`,`<form method="post"><label>הסכום בשקלים<br><input name="a" type="number" inputmode="decimal" min="1" max="1000000" step="any" required value="${usual(s,p.id)||''}"></label><br><button>כן, הפקדנו</button></form>`);
+    const have=s.history.find(h=>h.label===lab)?.vals[p.id]||0,mon=lab.split(' ')[0],n=v=>v.toLocaleString('en-US')+' ₪';if(have>0)return P('כבר רשום, תודה! 💛',`<p>ההפקדה שלכם ל${mon}: ${n(have)}.</p>${fix(r.id)}`);
+    const one=+Q.get('a')>0&&+Q.get('a')<=1e6?+Q.get('a'):0;
+    // נרשם לבד רק כשמישהו באמת פתח את הדף. סורק של תיבת מייל שרק מושך את הקישור לא רושם כלום
+    if(req.method!=='POST')return P(`הפקדתם ב${mon}?`,`<form method="post" id="f"><label>הסכום בשקלים<br><input name="a" type="number" inputmode="decimal" min="1" max="1000000" step="any" required value="${Q.get('o')?'':one||usual(s,p.id)||''}" ${Q.get('o')?'autofocus':''}></label><br><button>כן, הפקדנו</button></form>${one?"<script>(()=>{const f=document.getElementById('f'),b=f.querySelector('button');let d=0;const go=()=>{if(d||document.visibilityState!=='visible')return;d=1;b.textContent='רושמים…';f.submit();};go();document.addEventListener('visibilitychange',go);})()</script>":''}`);
     const a=Number(new URLSearchParams((await req.text()).slice(0,200)).get('a'));if(!(a>0&&a<=1e6))return P('הסכום לא תקין','<p>אפשר לחזור ולנסות שוב.</p>');
     let d;try{d=deposit(s,p.id,{add:a},lab);}catch(e){return P('אי אפשר לעדכן מכאן',`<p>${esc(e.message)}</p>`);}
-    await q('INSERT OR IGNORE INTO backups VALUES(?,?,?)',r.id,Date.now(),r.data).run();if((await q('UPDATE funds SET data=?,version=version+1,updated=? WHERE id=? AND version=?',JSON.stringify(d),Date.now(),r.id,r.version).run()).meta.changes)return P('ההפקדה נרשמה, תודה! 💛',`<p>${n(a)} ל${mon}.</p>`);}
+    await q('INSERT OR IGNORE INTO backups VALUES(?,?,?)',r.id,Date.now(),r.data).run();if((await q('UPDATE funds SET data=?,version=version+1,updated=? WHERE id=? AND version=?',JSON.stringify(d),Date.now(),r.id,r.version).run()).meta.changes)return P('ההפקדה נרשמה, תודה! 💛',`<p>${n(a)} ל${mon}.</p>${fix(r.id)}`);}
   return P('יש עומס','<p>אפשר לנסות שוב בעוד רגע.</p>');}
 // זוג ביקש להעלות את היעד: מייל למנהל עם אישור בלחיצה. פעם ביום לכל זוג
 export async function tellRaise(env,box,site,f,d,pid){const x=d.asks.find(a=>a.p===pid),p=d.participants.find(a=>a.id===pid);if(!x||!p||p.target>=x.to||box.level!==2||!d.mails.on||!d.mails.todo||restDay(isoDay())||await left(env)<1)return;const day=isoDay(),id=`ask|${f.id}|${pid}|${day}`,q=(s,...a)=>env.DB.prepare(s).bind(...a);

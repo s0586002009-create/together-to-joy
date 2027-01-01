@@ -1,5 +1,8 @@
 package com.togethertojoy.app;
 import android.app.Activity;
+import androidx.credentials.*;
+import androidx.credentials.exceptions.*;
+import com.google.android.libraries.identity.googleid.*;
 import android.content.*;
 import android.net.Uri;
 import android.os.*;
@@ -23,6 +26,8 @@ public class Main extends Activity {
     n = String.valueOf(n).toLowerCase();
     return n.endsWith(".png") ? "image/png" : n.endsWith(".json") ? "application/json" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream";
   }
+  java.util.concurrent.Executor getMainExecutor0() { return new java.util.concurrent.Executor() { public void execute(Runnable r) { runOnUiThread(r); } }; }
+  void answer(String token, String why) { web.evaluateJavascript("window.fromGoogle&&fromGoogle(" + org.json.JSONObject.quote(token) + "," + org.json.JSONObject.quote(why) + ")", null); }
   void say(final String t) { runOnUiThread(new Runnable() { public void run() { Toast.makeText(Main.this, t, Toast.LENGTH_LONG).show(); } }); }
 
   @Override protected void onCreate(Bundle b) {
@@ -37,7 +42,7 @@ public class Main extends Activity {
     s.setAllowContentAccess(false);
     s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     String ua = s.getUserAgentString();
-    s.setUserAgentString(ua + " TogetherToJoyApp/2");
+    s.setUserAgentString(ua + " TogetherToJoyApp/3");
     web.addJavascriptInterface(new Bridge(), "TTJ");
     web.setWebViewClient(new Client());
     web.setWebChromeClient(new Chrome());
@@ -132,6 +137,20 @@ public class Main extends Activity {
         i.setClipData(ClipData.newRawUri("", u));
         startActivity(Intent.createChooser(i, "שיתוף או שמירה"));
       } catch (Exception e) { say("הקובץ לא נשמר"); }
+    }
+    /** חלון החשבונות של הטלפון עצמו, בלי דפדפן. התשובה חוזרת לאתר, והשרת בודק אותה. */
+    @JavascriptInterface public void google(final String client, final String nonce) {
+      runOnUiThread(new Runnable() { public void run() {
+        try {
+          GetCredentialRequest q = new GetCredentialRequest.Builder().addCredentialOption(new GetSignInWithGoogleOption.Builder(client).setNonce(nonce).build()).build();
+          CredentialManager.create(Main.this).getCredentialAsync(Main.this, q, new CancellationSignal(), getMainExecutor0(), new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+            @Override public void onResult(GetCredentialResponse r) {
+              try { answer(GoogleIdTokenCredential.createFrom(r.getCredential().getData()).getIdToken(), ""); } catch (Exception e) { answer("", "bad"); }
+            }
+            @Override public void onError(GetCredentialException e) { answer("", e instanceof GetCredentialCancellationException ? "cancel" : String.valueOf(e.getType()) + " " + e.getMessage()); }
+          });
+        } catch (Throwable e) { answer("", "none " + e); }
+      } });
     }
     @JavascriptInterface public void print(final String title, final String html) {
       runOnUiThread(new Runnable() { public void run() {

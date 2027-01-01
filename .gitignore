@@ -5,3 +5,5 @@ test/*.png
 test/*.pdf
 test/x.*
 test/ctx.json
+android/build/
+android/.gradle/

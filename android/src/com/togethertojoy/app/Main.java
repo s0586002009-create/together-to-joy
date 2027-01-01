@@ -22,6 +22,8 @@ public class Main extends Activity {
   String last = SITE;
   boolean failed;
 
+  /** מספר הגרסה המותקנת, מהטלפון עצמו. */
+  int ver() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 1; } }
   static boolean ours(Uri u) { return u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()); }
   static String mime(String n) {
     n = String.valueOf(n).toLowerCase();
@@ -43,7 +45,7 @@ public class Main extends Activity {
     s.setAllowContentAccess(false);
     s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     String ua = s.getUserAgentString();
-    s.setUserAgentString(ua + " TogetherToJoyApp/4");
+    s.setUserAgentString(ua + " TogetherToJoyApp/" + ver());
     web.addJavascriptInterface(new Bridge(), "TTJ");
     web.setWebViewClient(new Client());
     web.setWebChromeClient(new Chrome());

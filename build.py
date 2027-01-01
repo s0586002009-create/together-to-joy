@@ -17,7 +17,7 @@ def font(inline):
 shutil.rmtree('public/fonts',ignore_errors=True)
 for d in('public/fonts','public/lib','dist'):os.makedirs(d,exist_ok=True)
 if os.path.exists('public/lib/chart.js'):os.remove('public/lib/chart.js')
-js=br(re.sub(r'^export ','',rd('src/shared.js'),flags=re.M)+re.sub(r'^export ','','\n'+rd('src/mailtext.js'),flags=re.M)+''.join('\n'+rd(f'src/{f}.js') for f in('core','weave','ui','landing','mail','export'))+'\nboot();\n').replace('</script','<\\/script')
+js=br(re.sub(r'^export ','',rd('src/shared.js'),flags=re.M)+re.sub(r'^export ','','\n'+rd('src/mailtext.js'),flags=re.M)+re.sub(r'^(export |import .*$)','','\n'+rd('src/gemach.js'),flags=re.M)+''.join('\n'+rd(f'src/{f}.js') for f in('core','weave','ui','people','landing','mail','import','export'))+'\nboot();\n').replace('</script','<\\/script')
 names=sorted(set(re.findall(r"I\('([a-z0-9-]+)'\)|'([a-z][a-z0-9-]+)'",js)))
 ic='node_modules/lucide-static/icons/';have=[n for n in sorted({a or b for a,b in names}) if os.path.exists(ic+n+'.svg')]
 sprite='<!-- Icons: Lucide (lucide.dev), ISC License --><svg style="display:none">'+''.join(f'<symbol id="i-{n}" viewBox="0 0 24 24">'+re.sub(r'\s+',' ',re.search(r'<svg[^>]*>(.*)</svg>',rd(ic+n+'.svg'),re.S)[1]).strip()+'</symbol>' for n in have)+'</svg>'
@@ -35,6 +35,9 @@ def make(inline):
     else:h+='<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">'
     return br(rd('src/page.html')).replace('{{HEAD}}',br(h))+sprite+'<script>\n'+shots('/*SHOTS*/'+js,inline)+'</script>\n</body>\n</html>\n'
 shutil.copy('node_modules/xlsx/dist/xlsx.mini.min.js','public/lib/xlsx.js')
+# קורא הצילומים (Tesseract, Apache-2.0), מוגש מהאתר עצמו
+T='node_modules/tesseract.js';os.makedirs('public/ocr',exist_ok=True);shutil.copy(T+'/dist/tesseract.min.js','public/lib/tesseract.js')
+for a in(T+'/dist/worker.min.js',T+'-core/tesseract-core-simd-lstm.wasm.js','node_modules/@tesseract.js-data/heb/4.0.0_best_int/heb.traineddata.gz','node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'):shutil.copy(a,'public/ocr/')
 for p,i in(('public/index.html',False),('dist/index.html',True)):open(p,'w',encoding='utf8').write(make(i))
 open('public/icon.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="{B["color"]}"/><g transform="translate(11.2 13.6) scale(1.3)">'+B['logo'].replace('LINE','#fdf6ec').replace('DOT',B['dot'])+'</g></svg>')
 json.dump({'name':B['name'],'short_name':B['name'],'description':B['tagline'],'lang':'he','dir':'rtl','start_url':'/','display':'standalone','background_color':B['color'],'theme_color':B['color'],'icons':[{'src':'/icon.svg','sizes':'any','type':'image/svg+xml','purpose':'any'}]+[{'src':f'/icon-{n}.png','sizes':f'{n}x{n}','type':'image/png','purpose':'any'} for n in(192,512)]},open('public/manifest.webmanifest','w',encoding='utf8'),ensure_ascii=False)

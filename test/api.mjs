@@ -73,7 +73,7 @@ try{
   ok((await cron('2031-07-19T07:00:00Z'))[1].length===0,'shabbat');ok((await cron('2031-07-18T07:00:00Z'))[1].every(m=>!m.subject.startsWith('תזכורת')),'before the day');
   r=await cron(A);const T=r[1].map(m=>m.to).sort(),L=(await call(mg,'GET',`fund/${id}/members`)).j.members,W=L.filter(m=>m.participant&&m.mail).map(m=>m.email).sort(),rm=r[1].filter(m=>m.subject.startsWith('תזכורת'));
   ok(rm.length===W.length&&rm.map(m=>m.to).sort().join()===W.join(),'monthly reminder to all who did not deposit '+T+' / '+W);ok(r[1].some(m=>m.to==='boss.one@gmail.com'&&m.subject.startsWith('לצרף את הזוג החדש?')&&!m.replyTo),'manager reminder');
-  const mc=rm.find(m=>m.to==='c@gmail.com');ok(mc.replyTo==='boss.one@gmail.com'&&/דרך TogetherToJoy$/.test(mc.name)&&mc.key===skey,'reply goes to the family manager '+mc.replyTo+' '+mc.name);
+  const mc=rm.find(m=>m.to==='c@gmail.com');ok(mc.replyTo==='boss.one@gmail.com'&&mc.name==='TogetherToJoy - שמחות בלב שמח'&&mc.key===skey,'reply goes to the family manager '+mc.replyTo+' '+mc.name);
   ok(r[1].every(m=>!/₪|\d{3,}/.test(m.text.replace(/https?:\S+/g,''))&&!/<img src=x/.test(m.html)),'no sums, no injection');ok(!r[1].some(m=>r[1].some(o=>o.to!==m.to&&(m.text+m.html).includes(o.to))),'no addresses of others');
   ok(mc.html.includes(`/#/home?f=${id}"`)&&r[1].find(m=>m.subject.startsWith('לצרף את הזוג החדש?')).html.includes(`/#/people?f=${id}"`),'buttons open the exact page');
   await put(s=>{s.mails.by='site';s.reminderDay=20;});{const q=(await cron('2031-06-24T07:00:00Z'))[1].find(m=>m.to==='c@gmail.com');ok(q&&q.name==='TogetherToJoy'&&q.replyTo==='boss.one@gmail.com','site name as sender, reply still to manager');}await put(s=>{s.mails.by='boss';});
@@ -101,6 +101,16 @@ try{
    await call(mg,'DELETE',`fund/${id}/members`,{email:'x@gmail.com'});await call(mg,'PUT',`fund/${id}/members`,{email:'x@gmail.com',participant:'p3',amounts:false,names:false,total:true});}
   await put(s=>{s.mails.on=false;});ok(!(await cron('2031-12-23T07:00:00Z'))[1].length,'switched off');
   box=[];ok((await call(b,'POST',`fund/${id}/mailtest`,{})).s===403&&(await call(mg,'POST',`fund/${id}/mailtest`,{})).s===200&&box.length===1&&box[0].to==='boss.one@gmail.com','test mail to self');
+  {const S=(c,o)=>call(c,'POST',`fund/${id}/send`,{kind:'free',subject:'שלום "לכם"',body:'שורה א\n<b>שורה ב',...o});
+   box=[];ok((await S(b,{to:['a@gmail.com']})).s===403,'only a manager writes');ok((await S(mg,{to:['stranger@gmail.com']})).s===400&&!box.length,'no mail to strangers');ok((await S(mg,{to:['a@gmail.com'],body:' '})).s===400,'empty message');
+   const M0=(await call(mg,'GET',`fund/${id}/members`)).j.members,off=M0.find(m=>m.moff),on=M0.filter(m=>!m.moff&&!m.manager)[0];let z=await S(mg,{to:[on.email,off.email],by:'name'});ok(z.j.sent===1&&box.length===1&&box[0].to===on.email,'stopped address is skipped '+JSON.stringify(z.j));
+   ok(!box[0].html.includes('<b>שורה')&&box[0].html.includes('שורה ב')&&box[0].html.includes('/off/')&&!box[0].name.includes('TogetherToJoy')&&box[0].replyTo==='boss.one@gmail.com','safe text, person name, off link '+box[0].name);
+   box=[];await S(mg,{to:[on.email],by:'fund'});await S(mg,{to:[on.email],by:'heb'});await S(mg,{to:[on.email],by:'both'});ok(box[0].name===(await call(mg,'GET','fund/'+id)).j.data.fundName&&box[1].name==='שמחות בלב שמח'&&box[2].name==='TogetherToJoy - שמחות בלב שמח','sender names '+box.map(m=>m.name));
+   box=[];await S(mg,{test:true,kind:'about',to:[on.email]});ok(box.length===1&&box[0].to==='boss.one@gmail.com','test goes to me only');
+   box=[];ok((await call(mg,'POST','admin/about',{to:['q@q.com'],subject:'a',body:'b'})).s===403,'about is for the owner');const w=await call(own,'POST','admin/about',{to:['Friend@Example.com','bad','friend@example.com'],subject:'נושא',body:'כותרת\nפתיח\n\nמה יש:\n🎯 יעד: לכל זוג\n\nסוף'});
+   ok(w.j.sent===1&&box[0].to==='friend@example.com'&&!box[0].replyTo&&!JSON.stringify(box).includes('owner.test')&&box[0].html.includes('<b>יעד</b>'),'about to anyone, without my address');
+   mode='html';ok((await S(mg,{to:[on.email]})).s===502,'failed send is reported');mode='ok';
+   await put(s=>{s.participants[0].skip=['goal','zzz'];s.gem={'כהן':[{p:s.participants[0].id,a:5},{p:'nope',a:1}]};});const g=(await call(mg,'GET','fund/'+id)).j.data,v=(await call(b,'GET','fund/'+id)).j.data;ok(g.participants[0].skip.join()==='goal'&&g.gem['כהן'].length===1&&!('gem'in v),'per couple mail choice and report map');}
   for(let i=0;i<4;i++)await call(mg,'POST',`fund/${id}/mailtest`,{});ok((await call(mg,'POST',`fund/${id}/mailtest`,{})).s===400,'test mail limit');
   await call(mg,'DELETE',`fund/${id}/members`,{email:'c@gmail.com'});await put(s=>{Object.assign(s,keepM);});}
  d=(await call(mg,'GET','fund/'+id)).j;

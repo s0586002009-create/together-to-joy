@@ -1,8 +1,8 @@
 import {PRIVACY} from './privacy.js';
-import {mailBox,relay,runMails,offPage} from './post.js';
-import {mailOf} from './mailtext.js';
+import {mailBox,relay,runMails,offPage,restDay,DAILY} from './post.js';
+import {mailOf,senderName} from './mailtext.js';
 import {clean,view,deposit,raise,autoFill,reached,curLabel,isoDay,txt,EMOJI} from './shared.js';
-const DAY=864e5;
+const DAY=864e5,SEND=10;
 class E extends Error{constructor(s,m){super(m);this.status=s;}}
 const json=(o,s=200,h={})=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...h}});
 const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -46,6 +46,13 @@ async function api(req,env,url){
     if(!owner&&(await q("SELECT COUNT(*) n FROM funds WHERE creator=?",u.ukey).first()).n>=3)throw new E(400,'אפשר לפתוח עד 3 קופות.');
     const id=rnd(8),now=Date.now(),st=owner?'active':'pending';
     await db.batch([q('INSERT INTO funds(id,name,status,creator,data,created,updated) VALUES(?,?,?,?,?,?,?)',id,name,st,u.ukey,JSON.stringify(empty(name)),now,now),q('INSERT INTO members(fund,ukey,email,manager,participant,amounts,names) VALUES(?,?,?,1,NULL,1,1)',id,u.ukey,u.email)]);return json({id,status:st});}
+  // שולח מנה קטנה, ושומר על המכסה היומית המשותפת לכל האתר. cap: כמה הודעות מותר ביום לאותה קופה
+  const post=async(L,fund,cap)=>{const day=isoDay();if(!L.length)throw new E(400,'לא נבחרה אף כתובת שאפשר לשלוח אליה.');if(restDay(day))throw new E(400,'בשבת ובחג לא נשלחים מיילים.');
+    const c=await q("SELECT COUNT(*) n,SUM(fund=? AND id LIKE 'send|%') f FROM mails WHERE day=? AND ok>0",fund,day).first(),room=Math.max(0,Math.min(DAILY-c.n,cap-(c.f||0)));if(L.length>room)throw new E(400,room?`היום אפשר לשלוח עוד ${room} מיילים.`:'הגענו למספר המיילים שאפשר לשלוח היום. אפשר להמשיך מחר.');
+    const ids=L.map(()=>`send|${fund}|${rnd(8)}`);await db.batch(ids.map(i=>q('INSERT INTO mails(id,fund,day,ts,ok,tries) VALUES(?,?,?,?,2,1)',i,fund,day,Date.now())));
+    const bad=[];let stop=false;for(let i=0;i<L.length;i++){const r=stop?{ok:false,retry:true}:await relay(box,mailOf(L[i],url.origin));if(!r.ok){bad.push(i);if(r.stop)stop=true;if(!r.retry)ids[i]='';}}
+    const free=bad.map(i=>ids[i]).filter(Boolean);if(free.length)await db.batch(free.map(i=>q('UPDATE mails SET ok=0 WHERE id=?',i)));
+    if(bad.length===L.length)throw new E(502,'המייל לא נשלח. נסה שוב בעוד כמה דקות.');return{sent:L.length-bad.length,failed:bad.map(i=>L[i].to),left:room-L.length+free.length};};
   if(P[0]==='admin'){
     if(!owner)throw new E(403,'רק למנהל הכללי.');
     // חיבור תיבת המייל: האתר יוצר מפתח, מוסר אותו לסקריפט פעם אחת, ושומר אותו רק אצלו
@@ -56,6 +63,9 @@ async function api(req,env,url){
         await db.batch([set('mail_url',u),set('mail_key',key),set('mail_live','0')]);return json({mail:1,left:r.left});}
       if('live'in body){if(!box.level)throw new E(400,'קודם מחברים את התיבה.');await set('mail_live',body.live?'1':'0').run();return json({mail:body.live?2:1});}
       if(body.test){if(!box.level)throw new E(400,'קודם מחברים את התיבה.');const r=await relay(box,mailOf({kind:'remind',test:1,to:u.email,month:curLabel().split(' ')[0]},url.origin));if(!r.ok)throw new E(502,'המייל לא נשלח. נסה שוב בעוד כמה דקות.');return json({ok:true});}}
+    // ההסבר על האתר, לכל כתובת. רק המנהל הכללי, ובלי הכתובת הפרטית שלו
+    if(P[1]==='about'&&M==='POST'){if(!box.level)throw new E(400,'קודם מחברים את התיבה.');const own=txt(body.body,6000,true).trim(),subj=txt(body.subject,150).trim();if(!own||!subj)throw new E(400,'צריך לכתוב נושא והודעה.');
+      const to=body.test?[u.email]:[...new Map((Array.isArray(body.to)?body.to:[]).slice(0,SEND).map(e=>[ukey(e),String(e).trim().toLowerCase()])).entries()].filter(x=>x[0]).map(x=>x[1]);return json(await post(to.map(e=>({kind:'about',own,subj,to:e})),'',60));}
     if(M==='GET'){const r=await q("SELECT f.id,f.name,f.status,f.created,f.updated,(SELECT COUNT(*) FROM members m WHERE m.fund=f.id) users,(SELECT GROUP_CONCAT(m.email,', ') FROM members m WHERE m.fund=f.id AND m.manager=1) managers FROM funds f ORDER BY f.status='pending' DESC,f.created DESC").all();return json({funds:r.results,mail:box.level});}
     if(M==='POST'){if(!['active','blocked'].includes(body.status))throw new E(400,'פעולה לא מוכרת.');await q('UPDATE funds SET status=? WHERE id=?',body.status,String(body.id)).run();return json({ok:true});}
     if(M==='DELETE'){const i=String(body.id);await db.batch(['backups','members','mails'].map(t=>q(`DELETE FROM ${t} WHERE fund=?`,i)).concat(q('DELETE FROM funds WHERE id=?',i)));return json({ok:true});}}
@@ -72,10 +82,17 @@ async function api(req,env,url){
       const same=url.searchParams.get('v');const sig=`${row.version}.${+me.manager}${+me.amounts}${+me.names}${+me.total}.${me.participant||''}`;if(same===sig)return json({same:true});const r=await pub(clean(JSON.parse(row.data)),row.version).json();return json({...r,sig});}
     if(!P[2]&&M==='PUT'){boss();if(row.version!==body.version)return json({error:'conflict',data:clean(JSON.parse(row.data)),version:row.version},409);const d=clean(body.data),pre=clean(JSON.parse(row.data));if(d.wedding.active&&!pre.wedding.active&&pre.participants.length)d.wedding.since=isoDay();else if(d.wedding.active)d.wedding.since=pre.wedding.active?pre.wedding.since:'';else d.wedding.since='';await keep();const r=await save(d,row.version).run();if(!r.meta.changes){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();return json({error:'conflict',data:clean(JSON.parse(f.data)),version:f.version},409);}await again(row.data,d);return json({ok:true,version:row.version+1,cheer:reached(d)&&!row.cheer});}
     if(P[2]==='cheer'&&M==='POST'){if(reached(clean(JSON.parse(row.data))))await q('UPDATE members SET cheer=1 WHERE fund=? AND ukey=?',id,u.ukey).run();return json({ok:true});}
+    const myName=d=>{const p=d.participants.find(x=>x.id===me.participant);return[p?.husbandName,p?.familyName].filter(Boolean).join(' ')||p?.name||u.name;};
+    // הודעה שהמנהל כתב, מהתיבה של האתר. רק לכתובות שרשומות בקופה, ולא למי שביקש להפסיק
+    if(P[2]==='send'&&M==='POST'){boss();if(!mails)throw new E(404,'לא נמצא.');const d=clean(JSON.parse(row.data)),kind=['remind','update','invite','about','free'].includes(body.kind)?body.kind:'free',text=txt(body.body,4000,true).trim(),subj=txt(body.subject,150).trim();
+      if(!text||!subj)throw new E(400,'צריך לכתוב נושא והודעה.');await q('UPDATE members SET mtok=lower(hex(randomblob(16))) WHERE fund=? AND mtok IS NULL',id).run();
+      const all=(await q('SELECT ukey,email,participant,moff,mtok FROM members WHERE fund=?',id).all()).results,want=new Set((Array.isArray(body.to)?body.to:[]).slice(0,SEND).map(ukey)),to=body.test?all.filter(m=>m.ukey===u.ukey):all.filter(m=>want.has(m.ukey)&&!m.moff);
+      const by=['boss','name','fund','site','heb','both'].includes(body.by)?body.by:d.mails.by,from=senderName(by,myName(d),d.fundName||row.name),btn={remind:'לעדכון ההפקדה',invite:'כניסה לאתר'}[kind];
+      return json(await post(to.map(m=>{const p=d.participants.find(p=>p.id===m.participant);return{kind:kind==='about'?'about':'note',subj,btn,own:text,to:m.email,fund:id,from,tok:body.test?'':m.mtok,test:body.test?1:0,fundName:d.fundName||row.name,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'',...(d.mails.reply?{replyTo:u.email}:{})};}),id,40));}
     if(P[2]==='mailoff'&&M==='POST'){await q('UPDATE members SET moff=? WHERE fund=? AND ukey=?',body.off?1:0,id,u.ukey).run();return json({ok:true});}
     if(P[2]==='mailtest'&&M==='POST'){boss();if(!mails)throw new E(404,'לא נמצא.');const day=isoDay(),d=clean(JSON.parse(row.data)),n=(await q("SELECT COUNT(*) n FROM mails WHERE fund=? AND day=? AND id LIKE 'test|%'",id,day).first()).n;if(n>=5)throw new E(400,'נשלחו כבר 5 מיילי ניסיון היום. אפשר שוב מחר.');
       const kind=['remind','mile','goal','engaged','near','thanks'].includes(body.kind)?body.kind:'remind',sum=d.history.reduce((a,h)=>a+Object.values(h.vals).reduce((x,y)=>x+y,0),d.carry);const t=`test|${id}|${Date.now()}`;await q('INSERT INTO mails(id,fund,day,ts,ok,tries) VALUES(?,?,?,?,2,1)',t,id,day,Date.now()).run();
-      const p=d.participants.find(x=>x.id===me.participant),r=await relay(box,mailOf({kind,test:1,fund:id,k:'step',at:d.mails.points[0]||d.mails.step||10000,sum,goal:d.goal,ev:d.wedding.name,own:d.mails.own[kind],to:u.email,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'',fundName:d.fundName||row.name,month:curLabel().split(' ')[0],...(d.mails.reply?{replyTo:u.email}:{}),...(d.mails.by==='boss'?{from:[p?.husbandName,p?.familyName].filter(Boolean).join(' ')||p?.name||u.name}:{})},url.origin));
+      const p=d.participants.find(x=>x.id===me.participant),r=await relay(box,mailOf({kind,test:1,fund:id,k:'step',at:d.mails.points[0]||d.mails.step||10000,sum,goal:d.goal,ev:d.wedding.name,own:d.mails.own[kind],to:u.email,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'',fundName:d.fundName||row.name,month:curLabel().split(' ')[0],...(d.mails.reply?{replyTo:u.email}:{}),from:senderName(d.mails.by,myName(d),d.fundName||row.name)},url.origin));
       if(!r.ok)throw new E(502,'המייל לא נשלח. נסה שוב בעוד כמה דקות.');return json({ok:true});}
     if(P[2]==='mine'&&M==='POST'){
       await keep();for(let i=0;i<6;i++){const f=await q('SELECT data,version FROM funds WHERE id=?',id).first();let d=clean(JSON.parse(f.data));
@@ -97,7 +114,7 @@ async function api(req,env,url){
     if(P[2]==='backups'&&M==='GET'){boss();if(P[3]){const b=await q('SELECT data FROM backups WHERE fund=? AND ts=?',id,+P[3]).first();if(!b)throw new E(404,'הגיבוי לא נמצא.');return json({data:clean(JSON.parse(b.data))});}return json({backups:(await q('SELECT ts FROM backups WHERE fund=? ORDER BY ts DESC',id).all()).results});}
   }
   throw new E(404,'לא נמצא.');}
-const SEC={'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','strict-transport-security':'max-age=31536000','content-security-policy':"default-src 'self';script-src 'self' 'unsafe-inline';style-src 'self' 'unsafe-inline';img-src 'self' data:;font-src 'self' data:;connect-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'self'",'x-robots-tag':'noindex'};
+const SEC={'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','strict-transport-security':'max-age=31536000','content-security-policy':"default-src 'self';script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';worker-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data:;font-src 'self' data:;connect-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'self'",'x-robots-tag':'noindex'};
 export default{async fetch(req,env){const url=new URL(req.url);let r;
   try{r=url.pathname.startsWith('/api/')?await api(req,env,url):url.pathname==='/privacy'?new Response(PRIVACY,{headers:{'content-type':'text/html; charset=utf-8'}}):url.pathname.startsWith('/off/')?await offPage(req,env,url.pathname.slice(5)):await env.ASSETS.fetch(req);}
   catch(e){if(!e.status)console.error(e);r=json({error:e.status?e.message:'משהו השתבש, נסה שוב.'},e.status||500);}

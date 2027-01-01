@@ -51,7 +51,7 @@ function draw(){const a=$('wvA'),b=$('wvB');if(!a){run=0;return false;}
   return true;}
 function loop(id){if(id!==run||!draw()||still)return;requestAnimationFrame(()=>loop(id));}
 function start(){t0=now();born=0;run=Math.random();loop(run);label();}
-const label=()=>{if($('wvS'))$('wvS').textContent=still?'הפעלת תנועה':'עצירת תנועה';};
+const label=()=>{if($('wvS'))$('wvS').textContent=still?'הפעלת האנימציה':'עצירת האנימציה';};
 function toggle(v){still=v??!still;label();run=Math.random();loop(run);}
 // במסך הבית: היריעה נארגת עד האחוז שנאסף. כשנוספת הפקדה, נוספים רק הריבועים החדשים
 function home(){const v=$('wvH');if(!v)return;const to=cl(v.dataset.p/100),from=shown,s=now();shown=to;

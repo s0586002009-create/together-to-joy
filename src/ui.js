@@ -114,7 +114,7 @@ function setTodo(k,d){document.activeElement?.blur();change(`תזכורת ל${T_
 function addCouple(){change('בוטלה תזכורת: '+T_.couple,()=>{state.todo.couple='';},false);go('people');addP();}
 // אייקון של הקופה במסך הבית של הטלפון
 let canInstall=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();canInstall=e;});
-const phone=()=>!window.DEMO_ONLY&&!session.demo&&matchMedia('(max-width:899px) and (pointer:coarse)').matches&&!matchMedia('(display-mode:standalone)').matches&&!navigator.standalone;
+const phone=()=>!APP&&!window.DEMO_ONLY&&!session.demo&&matchMedia('(max-width:899px) and (pointer:coarse)').matches&&!matchMedia('(display-mode:standalone)').matches&&!navigator.standalone;
 const iconCard=()=>phone()&&!preview&&!LS.get('icon')?`<section class="tell"><p><b>רוצים כפתור של הקופה בטלפון?</b></p><p class="mu sm">הוא יופיע ליד שאר האפליקציות, ולא תצטרכו לחפש את הקישור.</p><div class="flx"><button class="btn" onclick="addIcon()">הוספה</button><button class="link" onclick="LS.set('icon',1);render()">לא עכשיו</button></div></section>`:'';
 async function addIcon(){if(canInstall){canInstall.prompt();const r=await canInstall.userChoice;canInstall=null;if(r.outcome==='accepted')LS.set('icon',1);render();return;}
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);if(await ask('כך מוסיפים את הכפתור',ios?'1. לוחצים על כפתור השיתוף של הדפדפן: ריבוע עם חץ למעלה.\n2. גוללים ובוחרים "הוספה למסך הבית".\n3. לוחצים "הוספה".':'1. פותחים את התפריט של הדפדפן: שלוש נקודות בפינה.\n2. בוחרים "הוספה למסך הבית".\n3. מאשרים.','הבנתי')){LS.set('icon',1);render();}}

@@ -1,5 +1,5 @@
 import {PRIVACY} from './privacy.js';
-import {mailBox,relay,runMails,offPage,doPage,depPage,depLink,upPage,upLink,overTpl,toneIt,applyOrders,sendReceipts,tellRaise,tellBoss,siteGet,sysMail,restDay,DAILY} from './post.js';
+import {codeMail,mailBox,relay,runMails,offPage,doPage,depPage,depLink,upPage,upLink,overTpl,toneIt,applyOrders,sendReceipts,tellRaise,tellBoss,siteGet,sysMail,restDay,DAILY} from './post.js';
 import {mailOf,senderName,tCtx} from './mailtext.js';
 import {TPL,cleanTpl,fillT} from './texts.js';
 import {clean,view,deposit,raise,autoFill,reached,curLabel,isoDay,txt,EMOJI,usual,monthKey,weekD,showD} from './shared.js';
@@ -30,11 +30,23 @@ async function api(req,env,url,ctx){
   const db=env.DB,q=(s,...a)=>db.prepare(s).bind(...a),M=req.method,P=url.pathname.slice(5).split('/').filter(Boolean);
   if(M!=='GET'){if(req.headers.get('origin')!==url.origin)throw new E(403,'בקשה לא מוכרת.');if(+(req.headers.get('content-length')||0)>1e6)throw new E(413,'יותר מדי נתונים.');}
   const body=M==='GET'?{}:await req.json().catch(()=>({}))||{};
+  const into=async(mail,name,days)=>{const k=ukey(mail);if(!k)throw new E(401,'הכתובת לא נתמכת.');const now=Date.now(),t=rnd(32);
+    await db.batch([q("INSERT INTO users(ukey,email,name,created,seen) VALUES(?,?,?,?,?) ON CONFLICT(ukey) DO UPDATE SET email=excluded.email,name=CASE WHEN excluded.name='' THEN name ELSE excluded.name END,seen=excluded.seen",k,mail.toLowerCase(),txt(name||''),now,now),q('INSERT INTO sessions VALUES(?,?,?)',await sha(t),k,now+days*DAY),q('DELETE FROM sessions WHERE expires<?',now)]);
+    const h=new Headers({'content-type':'application/json'});h.append('set-cookie',setC('ttj_s',t,days*86400));h.append('set-cookie',setC('ttj_n','',0));h.append('set-cookie',setC('ttj_c','',0));return new Response('{"ok":true}',{headers:h});};
   if(P[0]==='start'&&M==='POST'){if(!env.GOOGLE_CLIENT_ID)return json({clientId:''});const n=rnd(16);return json({clientId:env.GOOGLE_CLIENT_ID,nonce:n},200,{'set-cookie':setC('ttj_n',n,600)});}
   if(P[0]==='login'&&M==='POST'){
-    const c=await google(body.token,cookie(req,'ttj_n'),env),k=ukey(c.email);if(!k)throw new E(401,'הכתובת לא נתמכת.');const now=Date.now(),t=rnd(32);
-    await db.batch([q('INSERT INTO users(ukey,email,name,created,seen) VALUES(?,?,?,?,?) ON CONFLICT(ukey) DO UPDATE SET email=excluded.email,name=excluded.name,seen=excluded.seen',k,c.email.toLowerCase(),txt(c.name||''),now,now),q('INSERT INTO sessions VALUES(?,?,?)',await sha(t),k,now+30*DAY),q('DELETE FROM sessions WHERE expires<?',now)]);
-    const h=new Headers({'content-type':'application/json'});h.append('set-cookie',setC('ttj_s',t,2592000));h.append('set-cookie',setC('ttj_n','',0));return new Response('{"ok":true}',{headers:h});}
+    const c=await google(body.token,cookie(req,'ttj_n'),env);return into(c.email,c.name,30);}
+  // כניסה עם קוד למייל, לאפליקציה. הקוד קשור למכשיר שביקש אותו, טוב ל-10 דקות ולחמישה ניסיונות
+  if(P[0]==='code'&&M==='POST'){const now=Date.now();
+    if(!P[1]){const k=ukey(body.email),e=String(body.email||'').trim().toLowerCase();if(!k)throw new E(400,'כתובת המייל לא תקינה.');await q("DELETE FROM site WHERE k LIKE 'code|%' AND json_extract(v,'$.at')<?",now-864e5).run();
+      const ip=await sha('ip|'+(req.headers.get('cf-connecting-ip')||'')),c=await q("SELECT COUNT(*) d,SUM(json_extract(v,'$.u')=? AND json_extract(v,'$.at')>?) u,SUM(json_extract(v,'$.ip')=? AND json_extract(v,'$.at')>?) i FROM site WHERE k LIKE 'code|%'",k,now-36e5,ip,now-36e5).first();
+      if((c.u||0)>=4||(c.i||0)>=10)throw new E(429,'נשלחו כבר כמה קודים. אפשר לנסות שוב בעוד שעה.');if(c.d>=40)throw new E(429,'נשלחו היום יותר מדי קודים. אפשר לנסות מחר.');
+      const n=rnd(16),code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1e6).padStart(6,'0'),id='code|'+await sha(n);await q('INSERT INTO site(k,v) VALUES(?,?)',id,JSON.stringify({u:k,e,ip,at:now,n:0,h:await sha(n+code)})).run();
+      const bad=await codeMail(env,await mailBox(env),url.origin,e,code);if(bad)throw new E(502,bad);return json({ok:true},200,{'set-cookie':setC('ttj_c',n,600)});}
+    const n=cookie(req,'ttj_c'),id='code|'+await sha(n),r=n&&await q("UPDATE site SET v=json_set(v,'$.n',json_extract(v,'$.n')+1) WHERE k=? AND json_extract(v,'$.n')<5 AND json_extract(v,'$.at')>? RETURNING v",id,now-6e5).first();
+    if(!r)throw new E(400,'הקוד כבר לא בתוקף. אפשר לבקש קוד חדש.');const v=JSON.parse(r.v);if(await sha(n+String(body.code||'').replace(/\D/g,''))!==v.h)throw new E(400,'הקוד לא נכון.');
+    // משאירים את הרשומה כדי שהמגבלה לשעה תישמר, אבל הקוד לא יעבוד שוב
+    if(!(await q("UPDATE site SET v=json_set(v,'$.n',99) WHERE k=? AND json_extract(v,'$.n')<99",id).run()).meta.changes)throw new E(400,'הקוד כבר לא בתוקף. אפשר לבקש קוד חדש.');return into(v.e,'',180);}
   const tok=cookie(req,'ttj_s'),sid=tok?await sha(tok):'';
   const u=sid&&await q('SELECT u.* FROM sessions s JOIN users u ON u.ukey=s.ukey WHERE s.id=? AND s.expires>?',sid,Date.now()).first();
   if(P[0]==='logout'&&M==='POST'){if(sid)await q('DELETE FROM sessions WHERE id=?',sid).run();return json({ok:true},200,{'set-cookie':setC('ttj_s','',0)});}

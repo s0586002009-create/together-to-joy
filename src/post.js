@@ -141,3 +141,7 @@ export async function doPage(req,env,url,tok,ctx){const bad=()=>page('<h1>הקי
   if(req.method!=='POST')return page(`<h1>לאשר את הקופה?</h1><p>"${esc(f.name)}"</p><form method="post"><button>אישור</button></form>`);
   await env.DB.batch([q("UPDATE funds SET status='active' WHERE id=? AND status='pending'",j.id),q('DELETE FROM site WHERE k=?','do|'+tok)]);await sysMail(env,await mailBox(env),url.origin,'ok',f,j.id).catch(e=>console.error(e));
   return page(`<h1>הקופה אושרה</h1><p>"${esc(f.name)}" פתוחה, והמשפחה יכולה להתחיל.</p>`);}
+
+// קוד כניסה לאפליקציה, למי שאין לו שירותי Google בטלפון. מחזיר הודעת שגיאה, או '' כשנשלח
+export async function codeMail(env,box,site,to,code){if(!box.level||box.level===1&&to!==String(env.OWNER||'').toLowerCase())return'הכניסה עם קוד עוד לא פתוחה.';if(restDay(isoDay()))return'בשבת ובחג האתר לא שולח מיילים.';if(await left(env)<1)return'הגענו למספר המיילים שאפשר לשלוח היום. אפשר לנסות מחר.';
+  const r=await relay(box,mailOf({kind:'note',subj:`קוד הכניסה שלך: ${code}`,own:`קוד הכניסה לאפליקציה: ${code}\nהקוד טוב ל-10 דקות.\nלא ביקשת קוד? אפשר להתעלם מהמייל הזה.`,to,btn:'לאתר'},site));if(!r.ok)return'המייל לא נשלח. נסה שוב בעוד כמה דקות.';await log(env,'code');return'';}

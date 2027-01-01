@@ -1,0 +1,141 @@
+package com.togethertojoy.app;
+import android.app.Activity;
+import android.content.*;
+import android.net.Uri;
+import android.os.*;
+import android.print.*;
+import android.util.Base64;
+import android.view.View;
+import android.webkit.*;
+import android.widget.Toast;
+import java.io.*;
+import java.util.ArrayList;
+/** האתר במסך מלא, עם מה שחלון פנימי לא יודע לבד: בחירת קבצים, שמירה, שיתוף והדפסה. */
+public class Main extends Activity {
+  static final String HOST = "together-to-joy.chemed.workers.dev", SITE = "https://" + HOST + "/";
+  WebView web, printer;
+  ValueCallback<Uri[]> pick;
+  String last = SITE;
+  boolean failed;
+
+  static boolean ours(Uri u) { return u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()); }
+  static String mime(String n) {
+    n = String.valueOf(n).toLowerCase();
+    return n.endsWith(".png") ? "image/png" : n.endsWith(".json") ? "application/json" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream";
+  }
+  void say(final String t) { runOnUiThread(new Runnable() { public void run() { Toast.makeText(Main.this, t, Toast.LENGTH_LONG).show(); } }); }
+
+  @Override protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    web = new WebView(this);
+    web.setBackgroundColor(0xff3b2415);
+    setContentView(web);
+    WebSettings s = web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setAllowFileAccess(false);
+    s.setAllowContentAccess(false);
+    s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    String ua = s.getUserAgentString();
+    s.setUserAgentString(ua + " TogetherToJoyApp/1");
+    web.addJavascriptInterface(new Bridge(), "TTJ");
+    web.setWebViewClient(new Client());
+    web.setWebChromeClient(new Chrome());
+    web.setDownloadListener(new DownloadListener() {
+      public void onDownloadStart(String url, String a, String c, String m, long n) { if (url.startsWith("https:")) out(Uri.parse(url)); }
+    });
+    int v = chrome(ua);
+    if (v > 0 && v < 98) { page("צריך עדכון קטן", "רכיב התצוגה של הטלפון ישן. מעדכנים את Android System WebView, ופותחים שוב."); return; }
+    if (b == null || web.restoreState(b) == null) web.loadUrl(from(getIntent()));
+  }
+  static int chrome(String ua) { int i = ua.indexOf("Chrome/"); if (i < 0) return 0; int j = ua.indexOf('.', i); try { return Integer.parseInt(ua.substring(i + 7, j)); } catch (Exception e) { return 0; } }
+  static String from(Intent i) { Uri u = i == null ? null : i.getData(); return ours(u) ? u.toString() : SITE; }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (ours(i.getData())) web.loadUrl(i.getData().toString()); }
+  @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
+  @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); web.onPause(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); }
+  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override public void onBackPressed() { if (!failed && web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+
+  void out(Uri u) { try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (Exception e) { say("אין בטלפון אפליקציה שפותחת את זה"); } }
+  void page(String h, String t) {
+    failed = true;
+    web.loadDataWithBaseURL(null, "<!DOCTYPE html><html lang=he dir=rtl><meta charset=utf-8><meta name=viewport content='width=device-width'><body style='background:#3b2415;color:#fdf6ec;font:18px/1.6 sans-serif;padding:30vh 28px 0;margin:0'><h1 style='font-size:28px;margin:0 0 8px'>" + h + "</h1><p>" + t + "</p><p><a href='" + SITE + "' style='display:inline-block;background:#e8ac7a;color:#3b2415;font-weight:bold;text-decoration:none;border-radius:14px;padding:14px 30px'>לנסות שוב</a></p>", "text/html", "utf-8", null);
+  }
+
+  class Client extends WebViewClient {
+    public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest r) {
+      Uri u = r.getUrl();
+      if (ours(u)) { if (failed) { failed = false; w.loadUrl(last); return true; } return false; }
+      if (!r.isForMainFrame()) return false;
+      String p = String.valueOf(u.getScheme());
+      if (p.equals("https") || p.equals("http") || p.equals("mailto") || p.equals("tel")) out(u);
+      return true;
+    }
+    @Override public void onPageFinished(WebView w, String url) { if (!failed && url != null && url.startsWith(SITE)) { last = url; } }
+    @Override public void onReceivedError(WebView w, WebResourceRequest r, WebResourceError e) {
+      if (r.isForMainFrame()) { if (ours(r.getUrl()) && "GET".equals(r.getMethod())) last = r.getUrl().toString(); page("אין חיבור", "בודקים את האינטרנט, ומנסים שוב."); }
+    }
+  }
+
+  class Chrome extends WebChromeClient {
+    @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
+      if (pick != null) pick.onReceiveValue(null);
+      pick = cb;
+      Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+      i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+      try { startActivityForResult(Intent.createChooser(i, "בחירת קובץ"), 1); } catch (Exception e) { pick = null; say("אין בטלפון אפליקציה לבחירת קבצים"); return false; }
+      return true;
+    }
+  }
+  @Override protected void onActivityResult(int q, int ok, Intent d) {
+    super.onActivityResult(q, ok, d);
+    if (q != 1 || pick == null) return;
+    ArrayList<Uri> l = new ArrayList<Uri>();
+    if (ok == RESULT_OK && d != null) {
+      ClipData c = d.getClipData();
+      if (c != null) for (int i = 0; i < c.getItemCount(); i++) l.add(c.getItemAt(i).getUri());
+      else if (d.getData() != null) l.add(d.getData());
+    }
+    pick.onReceiveValue(l.isEmpty() ? null : l.toArray(new Uri[0]));
+    pick = null;
+  }
+
+  /** מה שהאתר קורא לו. זמין רק לדפים של האתר, כי שום אתר אחר לא נפתח כאן. */
+  class Bridge {
+    @JavascriptInterface public void save(String name, String data) {
+      String n = new File(name).getName();
+      if (Build.VERSION.SDK_INT < 29) { share(n, data); return; }
+      try {
+        ContentValues v = new ContentValues();
+        v.put("_display_name", n); v.put("mime_type", mime(n)); v.put("relative_path", "Download/");
+        Uri u = getContentResolver().insert(Uri.parse("content://media/external/downloads"), v);
+        OutputStream o = getContentResolver().openOutputStream(u);
+        o.write(Base64.decode(data, Base64.DEFAULT)); o.close();
+        say("הקובץ נשמר בתיקיית ההורדות");
+      } catch (Exception e) { share(n, data); }
+    }
+    @JavascriptInterface public void share(String name, String data) {
+      try {
+        String n = new File(name).getName();
+        FileOutputStream o = new FileOutputStream(new File(Files.dir(Main.this), n));
+        o.write(Base64.decode(data, Base64.DEFAULT)); o.close();
+        Uri u = new Uri.Builder().scheme("content").authority("com.togethertojoy.app.files").appendPath(n).build();
+        Intent i = new Intent(Intent.ACTION_SEND).setType(mime(n)).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        i.setClipData(ClipData.newRawUri("", u));
+        startActivity(Intent.createChooser(i, "שיתוף או שמירה"));
+      } catch (Exception e) { say("הקובץ לא נשמר"); }
+    }
+    @JavascriptInterface public void print(final String title, final String html) {
+      runOnUiThread(new Runnable() { public void run() {
+        printer = new WebView(Main.this);
+        printer.setWebViewClient(new WebViewClient() {
+          @Override public void onPageFinished(WebView w, String url) {
+            try { ((PrintManager) getSystemService(PRINT_SERVICE)).print(title, w.createPrintDocumentAdapter(title), new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build()); } catch (Exception e) { say("אין בטלפון אפשרות הדפסה"); }
+          }
+        });
+        printer.loadDataWithBaseURL(SITE, html, "text/html", "utf-8", null);
+      } });
+    }
+  }
+}

@@ -28,9 +28,9 @@ function months(list,ps){const m=new Map();for(const h of arr(list,600)){const l
   r.note=[r.note,txt(h.note,200)].filter(Boolean).join(' · ').slice(0,200);r.locked=r.locked||!!h.locked;}
   return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
 // תזכורות למנהל: מתי לסיים, מתי לצרף את הזוג החדש, ומתי לבדוק מול הגמ״ח
-const todo=t=>{t=t&&typeof t==='object'?t:{};const e=Number(t.every??3);return{fin:date(t.fin),couple:date(t.couple),coupleOf:txt(t.coupleOf),check:date(t.check),bonus:date(t.bonus),every:[0,1,3,6,12].includes(e)?e:3,last:date(t.last),lastA:num(t.lastA),lastT:num(t.lastT)};};
+const todo=t=>{t=t&&typeof t==='object'?t:{};const e=Number(t.every??3);return{fin:date(t.fin),couple:date(t.couple),coupleOf:txt(t.coupleOf),check:date(t.check),bonus:date(t.bonus),ord:Math.round(num(t.ord,1e4)),ordD:date(t.ordD),ordM:!!t.ordM,every:[0,1,3,6,12].includes(e)?e:3,last:date(t.last),lastA:num(t.lastA),lastT:num(t.lastT)};};
 // מיילים אוטומטיים: כבוי עד שמנהל המשפחה מדליק
-const mails=m=>{m=m&&typeof m==='object'?m:{};return{on:!!m.on,remind:m.remind!==false,todo:m.todo!==false,goal:m.goal!==false,mile:m.mile!==false,engaged:m.engaged!==false,near:m.near!==false,thanks:m.thanks!==false,reply:m.reply!==false,by:['boss','name','fund','fundsite','site','heb','own'].includes(m.by)?m.by:'both',byText:txt(m.byText,40).trim(),boss:txt(m.boss,120),
+const mails=m=>{m=m&&typeof m==='object'?m:{};return{on:!!m.on,remind:m.remind!==false,todo:m.todo!==false,goal:m.goal!==false,mile:m.mile!==false,engaged:m.engaged!==false,near:m.near!==false,thanks:m.thanks!==false,order:m.order!==false,tone:['formal','fun'].includes(m.tone)?m.tone:'warm',reply:m.reply!==false,by:['boss','name','fund','fundsite','site','heb','own'].includes(m.by)?m.by:'both',byText:txt(m.byText,40).trim(),boss:txt(m.boss,120),
   step:[0,5000,10000,20000].includes(m.step)?m.step:10000,points:Array.isArray(m.points)?[...new Set(m.points.map(x=>num(x)).filter(x=>x>0))].sort((a,b)=>a-b).slice(0,30):[],own:Object.fromEntries(MKIND.map(k=>[k,txt(m.own?.[k],400,true).trim()]))};};
 export function clean(s){s=s&&typeof s==='object'?s:{};const w=s.wedding||{},participants=people(s.participants);
   return{goal:num(s.goal),deadline:date(s.deadline),savingsLocation:txt(s.savingsLocation,160),fundName:txt(s.fundName),aboutText:txt(s.aboutText,3000,true),reminderDay:Math.min(28,Math.max(1,Math.round(num(s.reminderDay))||20)),
@@ -59,6 +59,12 @@ export function view(state,me){
   s.participants=[...(mine?[mine]:[]),...groups.map((g,i)=>({...blank(g),color:g.id==='rest'?'#64748b':PAL.filter(c=>c!==mine?.color)[i%(PAL.length-1)]}))];
   s.history=s.history.map(h=>{const v={};if(mine)v[mine.id]=h.vals[mine.id]||0;groups.forEach(g=>v[g.id]=g.ids.reduce((a,i)=>a+(h.vals[i]||0),0));return{...h,vals:v,items:mineItems(h)};});
   return s;}
+// הוראות קבע שנרשמו לבד החודש ועוד לא אושר שהכסף נכנס. מוצע יום אחרי האחרונה שבהן
+export const ordersOf=(s,k)=>{const h=s.history.find(h=>monthKey(h.label)===k);return h&&!h.locked?s.participants.map(p=>({p,l:depsOf(h,p.id).filter(x=>x.s)})).filter(x=>x.l.length).map(x=>({p:x.p,a:num(x.l.reduce((a,y)=>a+y.a,0))})):[];};
+export function ordersDue(s,now=new Date()){const k=monthKey(curLabel(now));if(s.todo.ord===k)return null;const L=ordersOf(s,k);if(!L.length)return null;const wait=s.participants.some(p=>p.auto&&p.fixedMonthly>0&&p.autoLast<k);return !wait&&+isoDay(now).slice(8)>=Math.min(28,Math.max(...L.map(x=>x.p.autoDay))+1)?{k,L,sum:num(L.reduce((a,x)=>a+x.a,0))}:null;}
+// ok: מי שההוראה שלו נכנסה. מי שלא, ההפקדה שנרשמה לבד נמחקת
+export function confirmOrders(s,k,ok,mail,now=new Date()){const h=s.history.find(h=>monthKey(h.label)===k);if(!h||h.locked)throw Error('החודש הזה כבר לא פתוח.');const bad=[];for(const{p}of ordersOf(s,k))if(!ok.includes(p.id)){setDeps(h,p.id,depsOf(h,p.id).filter(x=>!x.s));bad.push(p.name);}
+  Object.assign(s.todo,{ord:k,ordD:isoDay(now),ordM:!!mail});s.changelog.unshift(newLog('c'+Date.now()+Math.random().toString(36).slice(2,6),Date.now(),`הוראות הקבע של ${h.label} אושרו${bad.length?', בלי: '+bad.join(', '):''}`));return clean(s);}
 // הסכום הרגיל של הזוג: הוראת הקבע או הסכום הקבוע, ואם אין, ההפקדה האחרונה
 export const usual=(s,pid)=>s.participants.find(p=>p.id===pid)?.fixedMonthly||[...s.history].reverse().find(h=>h.vals[pid]>0)?.vals[pid]||0;
 // הגיעו ליעד המשפחתי

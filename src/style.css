@@ -116,3 +116,5 @@ body:has(.party) #toast{visibility:hidden}
 /* בטלפון: שורה חומה קבועה למעלה בכל מסך, במקום הכותרת הלבנה */
 @media(max-width:899px){.top,.top.wide{position:sticky;top:0;z-index:30;max-width:none;background:var(--b);color:var(--c);padding:4px 16px;min-height:52px}.top h1,.top .back{color:var(--c)}.top h1{font-size:21px}.top .back{margin-inline-start:-10px}.top .exit{color:#d9c6b4}.top :focus-visible{outline-color:var(--c)}.page{padding-top:22px}.simb{scroll-margin-top:66px}}
 #previewBar button{white-space:nowrap;flex:none}
+
+.cpick{width:100%;min-height:50px;font-size:16px;margin:2px 0 4px}.tel{display:flex;align-items:flex-end;gap:10px}.tel .field{flex:1;min-width:0}.tel .btn{min-height:56px;font-size:16px;padding:0 18px}.cal{margin-top:10px;min-height:48px;font-size:16px}.cts>div{display:flex;flex-direction:column;gap:10px;max-height:88dvh}.ctl{overflow-y:auto;flex:1;min-height:180px}.ctl span span{display:block}.ctl [dir=ltr]{text-align:right}.ctl b{font-weight:500}

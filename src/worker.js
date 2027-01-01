@@ -1,5 +1,5 @@
 import {PRIVACY} from './privacy.js';
-import {codeMail,mailBox,relay,runMails,offPage,doPage,depPage,depLink,upPage,upLink,overTpl,toneIt,applyOrders,sendReceipts,tellRaise,tellBoss,siteGet,sysMail,restDay,DAILY} from './post.js';
+import {appPage,codeMail,mailBox,relay,runMails,offPage,doPage,depPage,depLink,upPage,upLink,overTpl,toneIt,applyOrders,sendReceipts,tellRaise,tellBoss,siteGet,sysMail,restDay,DAILY} from './post.js';
 import {mailOf,senderName,tCtx} from './mailtext.js';
 import {TPL,cleanTpl,fillT} from './texts.js';
 import {clean,view,deposit,raise,autoFill,reached,curLabel,isoDay,txt,EMOJI,usual,monthKey,weekD,showD} from './shared.js';
@@ -139,7 +139,7 @@ async function api(req,env,url,ctx){
   throw new E(404,'לא נמצא.');}
 const SEC={'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','strict-transport-security':'max-age=31536000','content-security-policy':"default-src 'self';script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';worker-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data:;font-src 'self' data:;connect-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'self'",'x-robots-tag':'noindex'};
 export default{async fetch(req,env,ctx){const url=new URL(req.url);let r;
-  try{r=url.pathname.startsWith('/api/')?await api(req,env,url,ctx):url.pathname==='/privacy'?new Response(PRIVACY,{headers:{'content-type':'text/html; charset=utf-8'}}):url.pathname.startsWith('/up/')?await upPage(req,env,url,url.pathname.slice(4)):url.pathname.startsWith('/dep/')?await depPage(req,env,url.pathname.slice(5),url.searchParams):url.pathname.startsWith('/do/')?await doPage(req,env,url,url.pathname.slice(4),ctx):url.pathname.startsWith('/off/')?await offPage(req,env,url.pathname.slice(5)):await env.ASSETS.fetch(req);}
+  try{r=url.pathname.startsWith('/api/')?await api(req,env,url,ctx):url.pathname==='/privacy'?new Response(PRIVACY,{headers:{'content-type':'text/html; charset=utf-8'}}):url.pathname==='/app/TogetherToJoy.apk'&&/TogetherToJoyApp/.test(req.headers.get('user-agent')||'')&&!url.searchParams.has('f')?appPage():url.pathname.startsWith('/up/')?await upPage(req,env,url,url.pathname.slice(4)):url.pathname.startsWith('/dep/')?await depPage(req,env,url.pathname.slice(5),url.searchParams):url.pathname.startsWith('/do/')?await doPage(req,env,url,url.pathname.slice(4),ctx):url.pathname.startsWith('/off/')?await offPage(req,env,url.pathname.slice(5)):await env.ASSETS.fetch(req);}
   catch(e){if(!e.status)console.error(e);r=json({error:e.status?e.message:'משהו השתבש, נסה שוב.'},e.status||500);}
   r=new Response(r.body,r);for(const k in SEC)r.headers.set(k,SEC[k]);return r;},
   async scheduled(ev,env){await runMails(env,new Date(ev.scheduledTime));}};

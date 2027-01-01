@@ -37,7 +37,7 @@ public class Main extends Activity {
     s.setAllowContentAccess(false);
     s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     String ua = s.getUserAgentString();
-    s.setUserAgentString(ua + " TogetherToJoyApp/1");
+    s.setUserAgentString(ua + " TogetherToJoyApp/2");
     web.addJavascriptInterface(new Bridge(), "TTJ");
     web.setWebViewClient(new Client());
     web.setWebChromeClient(new Chrome());
@@ -49,8 +49,15 @@ public class Main extends Activity {
     if (b == null || web.restoreState(b) == null) web.loadUrl(from(getIntent()));
   }
   static int chrome(String ua) { int i = ua.indexOf("Chrome/"); if (i < 0) return 0; int j = ua.indexOf('.', i); try { return Integer.parseInt(ua.substring(i + 7, j)); } catch (Exception e) { return 0; } }
-  static String from(Intent i) { Uri u = i == null ? null : i.getData(); return ours(u) ? u.toString() : SITE; }
-  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (ours(i.getData())) web.loadUrl(i.getData().toString()); }
+  /** הכתובת שביקשו לפתוח. תשובת הכניסה של Google חוזרת מהדפדפן, ונטענת כדף חדש כדי שהאתר יקלוט אותה. */
+  static String from(Intent i) {
+    Uri u = i == null ? null : i.getData();
+    String f = u == null ? null : u.getEncodedFragment();
+    boolean back = u != null && "togethertojoy".equals(u.getScheme());
+    if ((back || ours(u)) && f != null && (f.contains("id_token=") || f.contains("error="))) return SITE + "?in=" + System.currentTimeMillis() + "#" + f;
+    return ours(u) ? u.toString() : SITE;
+  }
+  @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); if (i.getData() != null) { failed = false; web.loadUrl(from(i)); } }
   @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
   @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); web.onPause(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); }

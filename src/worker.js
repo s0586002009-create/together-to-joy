@@ -48,12 +48,14 @@ async function api(req,env,url,ctx){
     // משאירים את הרשומה כדי שהמגבלה לשעה תישמר, אבל הקוד לא יעבוד שוב
     if(!(await q("UPDATE site SET v=json_set(v,'$.n',99) WHERE k=? AND json_extract(v,'$.n')<99",id).run()).meta.changes)throw new E(400,'הקוד כבר לא בתוקף. אפשר לבקש קוד חדש.');return into(v.e,'',180);}
   const tok=cookie(req,'ttj_s'),sid=tok?await sha(tok):'';
-  const u=sid&&await q('SELECT u.* FROM sessions s JOIN users u ON u.ukey=s.ukey WHERE s.id=? AND s.expires>?',sid,Date.now()).first();
+  const u=sid&&await q('SELECT u.*,s.expires sx FROM sessions s JOIN users u ON u.ukey=s.ukey WHERE s.id=? AND s.expires>?',sid,Date.now()).first();
   if(P[0]==='logout'&&M==='POST'){if(sid)await q('DELETE FROM sessions WHERE id=?',sid).run();return json({ok:true},200,{'set-cookie':setC('ttj_s','',0)});}
   if(!u)throw new E(401,'צריך להיכנס.');
   const owner=u.ukey===ukey(env.OWNER),box=await mailBox(env),mails=box.level>(owner?0:1);
   const allow=async()=>{try{return JSON.parse(await siteGet(env,'allow')||'[]');}catch{return[];}},freeOpen=async()=>owner||await siteGet(env,'open')==='1'||(await allow()).includes(u.ukey);
-  if(P[0]==='me'&&M==='GET'){const f=await q('SELECT f.id,f.name,f.status,m.manager FROM members m JOIN funds f ON f.id=m.fund WHERE m.ukey=? ORDER BY f.created',u.ukey).all();return json({email:u.email,name:u.name,owner,...(mails?{mails:true}:{}),...(await freeOpen()?{free:true}:{}),profile:JSON.parse(u.profile||'{}'),funds:f.results});}
+  // באפליקציה הכניסה מתחדשת בכל פתיחה, עד שלוחצים יציאה
+  const app=/TogetherToJoyApp/.test(req.headers.get('user-agent')||''),more={};if(P[0]==='me'&&app&&u.sx<Date.now()+179*DAY){await q('UPDATE sessions SET expires=? WHERE id=?',Date.now()+180*DAY,sid).run();more['set-cookie']=setC('ttj_s',tok,180*86400);}
+  if(P[0]==='me'&&M==='GET'){const f=await q('SELECT f.id,f.name,f.status,m.manager FROM members m JOIN funds f ON f.id=m.fund WHERE m.ukey=? ORDER BY f.created',u.ukey).all();return json({email:u.email,name:u.name,owner,...(mails?{mails:true}:{}),...(await freeOpen()?{free:true}:{}),profile:JSON.parse(u.profile||'{}'),funds:f.results},200,more);}
   if(P[0]==='texts'&&M==='GET')return json(await overTpl(env));
   if(P[0]==='profile'&&M==='PUT'){const o={};for(const k of['husbandName','wifeName','familyName','phone1','phone2'])o[k]=txt(body[k],40);o.note=txt(body.note,500,true);o.emoji=EMOJI.includes(body.emoji)?body.emoji:'';await q('UPDATE users SET profile=? WHERE ukey=?',JSON.stringify(o),u.ukey).run();return json({ok:true});}
   if(P[0]==='funds'&&M==='POST'){

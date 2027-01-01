@@ -118,7 +118,7 @@ with sync_playwright() as p:
             E(fn);W(400);g.screenshot(path=f'test/{name}_{k}.png')
             if not mob:r=b.new_page();r.set_content(E("document.querySelector('#printBox iframe').srcdoc"));r.wait_for_timeout(200);r.pdf(path=f'test/{k}.pdf',prefer_css_page_size=True,print_background=True,format='A4')
             g.click('.p2')
-        for fn,ext in(('exportExcel()','xlsx'),('exportCSV()','csv'),('exportDataJSON()','json')):
+        for fn,ext in(('exportExcel()','xlsx'),('exportDataJSON()','json')):
             with g.expect_download() as d:E(fn)
             d.value.save_as('test/x.'+ext)
         E("change('z',()=>{state.goal=1})");E("go('data')");g.set_input_files('#imp','test/x.json');W();yes('טעינה');ok(E("state.goal")==60000 and E("state.history.length")==17,'import '+str(E("state.goal")))

@@ -968,7 +968,7 @@ function endPreview(){const who=fund.me.participant;state=preview.state;fund.me=
 
 // ═══ מה היה עד היום ═══
 function pData(){const b=(t,on,s,i)=>`<button onclick="${on}"><span class="ic">${I(i)}${t}</span>${s||CHEV}</button>`;
-  return `<section><h2>שיתוף והדפסה</h2><div class="lines">${b('סיכום למשפחה: העתקה, מייל או כרטיס',"go('share')",'','copy')}${boss()?b('דוח שנתי לכל זוג',"go('year')",'','calendar-days'):''}${b('דוח מלא, להדפסה או PDF','exportPDF()','','file-text')}${b('קובץ Excel','exportExcel()','','file-spreadsheet')}${b('קובץ CSV','exportCSV()','','table')}</div></section>
+  return `<section><h2>שיתוף והדפסה</h2><div class="lines">${b('סיכום למשפחה: העתקה, מייל או כרטיס',"go('share')",'','copy')}${boss()?b('דוח שנתי לכל זוג',"go('year')",'','calendar-days'):''}${b('דוח מלא, להדפסה או PDF','exportPDF()','','file-text')}${b('קובץ Excel','exportExcel()','','file-spreadsheet')}</div></section>
   <section class="sec"><h2>היסטוריה</h2><div class="lines">${b('חתונות קודמות',"go('archive')",`<span class="mu">${state.archive.length||''}</span>`,'heart-handshake')}${boss()?b('יומן שינויים',"go('log')",'','scroll-text'):''}</div></section>
   ${boss()?`<section class="sec"><h2>גיבוי</h2><div class="lines">${b('הורדת גיבוי לקובץ','exportDataJSON()','','download')}<label style="cursor:pointer"><span class="ic">${I('upload')}טעינה מקובץ גיבוי</span>${CHEV}<input id="imp" type="file" accept=".json" style="position:absolute;opacity:0;width:1px" onchange="importDataJSON(event)"></label>${b('גיבויים אוטומטיים',"go('backups')",'','history')}</div><p class="mu sm" style="margin-top:10px">האתר שומר גיבוי לבד בזמן שמשנים נתונים.</p></section>`:''}`;}
 const gave=a=>a.mine||(a.detail&&mineP()?totalOf(mineP(),a.detail.history):0);
@@ -1255,8 +1255,6 @@ const stamp=()=>new Date().toLocaleDateString('en-CA');
 function save(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);showToast('הקובץ ירד');}
 const grid=()=>[['חודש',...state.participants.map(nameOf),'סה״כ','הערה'],...state.history.map(h=>[full(h.label),...state.participants.map(p=>h.vals[p.id]||0),rowSum(h),h.note||'']),...(state.carry?[[carryName(),...state.participants.map(()=>''),state.carry,'']]:[]),['סה״כ',...state.participants.map(p=>totalOf(p)),fundTotal(),'']];
 function exportDataJSON(){save(`together-to-joy_backup_${stamp()}.json`,new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));}
-// תא שמתחיל בסימן חישוב מקבל גרש, כדי שתוכנת הגיליון לא תריץ אותו כנוסחה
-function exportCSV(){save(`together-to-joy_${stamp()}.csv`,new Blob(['\uFEFF'+grid().map(r=>r.map(v=>`"${typeof v==='string'&&/^[=+\-@]/.test(v)?"'"+v:v}"`).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));}
 async function exportExcel(){try{await lib('xlsx');}catch(e){showToast('הקובץ לא נטען, בדוק את החיבור');return;}
   const wb=XLSX.utils.book_new(),a=XLSX.utils.aoa_to_sheet(grid()),b=XLSX.utils.aoa_to_sheet([['משתתף','נצבר','יעד','אחוז מהיעד'],...state.participants.map(p=>[nameOf(p),totalOf(p),p.target,p.target?Math.round(totalOf(p)/p.target*100)/100:''])]);
   a['!cols']=[{wch:14},...state.participants.map(()=>({wch:20})),{wch:12},{wch:30}];b['!cols']=[{wch:24},{wch:12},{wch:12},{wch:12}];state.participants.forEach((p,i)=>{const c=b['D'+(i+2)];if(c&&c.t==='n')c.z='0%';});wb.Workbook={Views:[{RTL:true}]};

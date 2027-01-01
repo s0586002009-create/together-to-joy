@@ -3,8 +3,6 @@ const stamp=()=>new Date().toLocaleDateString('en-CA');
 function save(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);showToast('הקובץ ירד');}
 const grid=()=>[['חודש',...state.participants.map(nameOf),'סה״כ','הערה'],...state.history.map(h=>[full(h.label),...state.participants.map(p=>h.vals[p.id]||0),rowSum(h),h.note||'']),...(state.carry?[[carryName(),...state.participants.map(()=>''),state.carry,'']]:[]),['סה״כ',...state.participants.map(p=>totalOf(p)),fundTotal(),'']];
 function exportDataJSON(){save(`together-to-joy_backup_${stamp()}.json`,new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));}
-// תא שמתחיל בסימן חישוב מקבל גרש, כדי שתוכנת הגיליון לא תריץ אותו כנוסחה
-function exportCSV(){save(`together-to-joy_${stamp()}.csv`,new Blob(['\uFEFF'+grid().map(r=>r.map(v=>`"${typeof v==='string'&&/^[=+\-@]/.test(v)?"'"+v:v}"`).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));}
 async function exportExcel(){try{await lib('xlsx');}catch(e){showToast('הקובץ לא נטען, בדוק את החיבור');return;}
   const wb=XLSX.utils.book_new(),a=XLSX.utils.aoa_to_sheet(grid()),b=XLSX.utils.aoa_to_sheet([['משתתף','נצבר','יעד','אחוז מהיעד'],...state.participants.map(p=>[nameOf(p),totalOf(p),p.target,p.target?Math.round(totalOf(p)/p.target*100)/100:''])]);
   a['!cols']=[{wch:14},...state.participants.map(()=>({wch:20})),{wch:12},{wch:30}];b['!cols']=[{wch:24},{wch:12},{wch:12},{wch:12}];state.participants.forEach((p,i)=>{const c=b['D'+(i+2)];if(c&&c.t==='n')c.z='0%';});wb.Workbook={Views:[{RTL:true}]};

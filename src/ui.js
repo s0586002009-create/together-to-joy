@@ -334,7 +334,7 @@ function endPreview(){const who=fund.me.participant;state=preview.state;fund.me=
 
 // ═══ מה היה עד היום ═══
 function pData(){const b=(t,on,s,i)=>`<button onclick="${on}"><span class="ic">${I(i)}${t}</span>${s||CHEV}</button>`;
-  return `<section><h2>שיתוף והדפסה</h2><div class="lines">${b('סיכום למשפחה: העתקה, מייל או כרטיס',"go('share')",'','copy')}${boss()?b('דוח שנתי לכל זוג',"go('year')",'','calendar-days'):''}${b('דוח מלא, להדפסה או PDF','exportPDF()','','file-text')}${b('קובץ Excel','exportExcel()','','file-spreadsheet')}${b('קובץ CSV','exportCSV()','','table')}</div></section>
+  return `<section><h2>שיתוף והדפסה</h2><div class="lines">${b('סיכום למשפחה: העתקה, מייל או כרטיס',"go('share')",'','copy')}${boss()?b('דוח שנתי לכל זוג',"go('year')",'','calendar-days'):''}${b('דוח מלא, להדפסה או PDF','exportPDF()','','file-text')}${b('קובץ Excel','exportExcel()','','file-spreadsheet')}</div></section>
   <section class="sec"><h2>היסטוריה</h2><div class="lines">${b('חתונות קודמות',"go('archive')",`<span class="mu">${state.archive.length||''}</span>`,'heart-handshake')}${boss()?b('יומן שינויים',"go('log')",'','scroll-text'):''}</div></section>
   ${boss()?`<section class="sec"><h2>גיבוי</h2><div class="lines">${b('הורדת גיבוי לקובץ','exportDataJSON()','','download')}<label style="cursor:pointer"><span class="ic">${I('upload')}טעינה מקובץ גיבוי</span>${CHEV}<input id="imp" type="file" accept=".json" style="position:absolute;opacity:0;width:1px" onchange="importDataJSON(event)"></label>${b('גיבויים אוטומטיים',"go('backups')",'','history')}</div><p class="mu sm" style="margin-top:10px">האתר שומר גיבוי לבד בזמן שמשנים נתונים.</p></section>`:''}`;}
 const gave=a=>a.mine||(a.detail&&mineP()?totalOf(mineP(),a.detail.history):0);

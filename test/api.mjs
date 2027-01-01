@@ -75,7 +75,7 @@ try{
   ok(rm.length===W.length&&rm.map(m=>m.to).sort().join()===W.join(),'monthly reminder to all who did not deposit '+T+' / '+W);ok(r[1].some(m=>m.to==='boss.one@gmail.com'&&m.subject.startsWith('לצרף את הזוג החדש?')&&!m.replyTo),'manager reminder');
   const mc=rm.find(m=>m.to==='c@gmail.com');ok(mc.replyTo==='boss.one@gmail.com'&&mc.name==='TogetherToJoy - שמחות בלב שמח'&&mc.key===skey,'reply goes to the family manager '+mc.replyTo+' '+mc.name);
   ok(r[1].every(m=>!/₪|\d{3,}/.test(m.text.replace(/https?:\S+/g,'').replace(/כן, הפקדנו [\d,.]+ ₪/,''))&&!/<img src=x/.test(m.html)),'no sums, no injection');ok(!r[1].some(m=>r[1].some(o=>o.to!==m.to&&(m.text+m.html).includes(o.to))),'no addresses of others');
-  ok(/\/dep\/[0-9a-f-]+|\/#\/home\?f=/.test(mc.html)&&r[1].find(m=>m.subject.startsWith('לצרף את הזוג החדש?')).html.includes(`/#/people?f=${id}"`),'buttons open the exact page');
+  ok(r[1].every(m=>m.html.includes(`?f=${id}"`)&&/\/#\//.test(m.text))&&r[1].find(m=>m.subject.startsWith('לצרף את הזוג החדש?')).html.includes(`/#/people?f=${id}"`),'buttons open the exact page');
   await put(s=>{s.mails.by='site';s.reminderDay=20;});{const q=(await cron('2031-06-24T07:00:00Z'))[1].find(m=>m.to==='c@gmail.com');ok(q&&q.name==='TogetherToJoy'&&q.replyTo==='boss.one@gmail.com','site name as sender, reply still to manager');}await put(s=>{s.mails.by='boss';});
   ok(!(await cron(A))[1].length&&!(await cron('2031-07-23T07:00:00Z'))[1].length,'sent once a month');
   const off=/\/off\/([0-9a-f]{32})/.exec(mc.text)[1];await fetch(`${O}/off/${off}`);ok((await call(mg,'GET',`fund/${id}/members`)).j.members.find(m=>m.email==='c@gmail.com').moff===0,'opening the link changes nothing');

@@ -64,7 +64,7 @@ export async function runMails(env,now=new Date()){
   for(const x of due){if(sent>=BATCH||left<=0)break;const p=seen.get(x.id);if(p&&(p.ok||p.tries>=3||p.day===day))continue;
     // נרשם לפני השליחה, כדי ששתי ריצות לא ישלחו אותו מייל
     const c=await q('INSERT INTO mails(id,fund,day,ts,ok,tries) VALUES(?,?,?,?,2,1) ON CONFLICT(id) DO UPDATE SET day=excluded.day,ts=excluded.ts,ok=2,tries=tries+1 WHERE ok=0',x.id,x.fund,day,+now).run();if(!c.meta.changes)continue;
-    const S=env.SITE||'https://together-to-joy.chemed.workers.dev';if(x.dep)Object.assign(x,await depLink(box,S,x.tok,x.dep,x.amt,x.fund));if(x.ordK)Object.assign(x,{href:`${S}/do/${await newDo(env,{id:x.fund,ord:x.ordK})}`,link2:`${S}/#/orders?f=${x.fund}`,btn2:'לכניסה לאתר'});const r=await relay(box,mailOf(toneIt(x,over),S));
+    const S=env.SITE||'https://together-to-joy.chemed.workers.dev';if(x.dep)Object.assign(x,await depLink(box,S,x.tok,x.dep,x.amt));if(x.ordK)Object.assign(x,{href:`${S}/do/${await newDo(env,{id:x.fund,ord:x.ordK})}`,link2:`${S}/#/orders?f=${x.fund}`,btn2:'לכניסה לאתר'});const r=await relay(box,mailOf(toneIt(x,over),S));
     if(r.ok){sent++;left=Math.min(left-1,(r.left??99)-5);await q('UPDATE mails SET ok=1 WHERE id=?',x.id).run();}
     else{console.error('mail',r.error);if(r.retry)await q('UPDATE mails SET ok=0 WHERE id=?',x.id).run();if(r.stop)break;}}
   if(sent)await q('DELETE FROM mails WHERE ts<?',+now-400*DAY).run();
@@ -89,7 +89,7 @@ export async function tellBoss(env,box,site,f){if(await left(env)<1)return;const
 // הקישור "כן, הפקדנו": חתום לכתובת ולחודש אחד, ולכן קישור אחר מהמייל לא פותח אותו
 const sign=async(box,t,k)=>{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(box.key),{name:'HMAC',hash:'SHA-256'},false,['sign']);return[...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(`dep|${t}|${k}`)))].slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join('');};
 // הכפתור הראשי נושא את הסכום ונרשם לבד כשהדף נפתח. הקיצור השני פותח תיבה ריקה לסכום אחר
-export async function depLink(box,site,tok,k,amt,fund){const u=`${site}/dep/${tok}-${k}-${await sign(box,tok,k)}`;return{...depBits(amt),href:amt>0?`${u}?a=${amt}`:u,link2:amt>0?`${u}?o=1`:`${site}/#/home?f=${fund}`};}
+export async function depLink(box,site,tok,k,amt){const u=`${site}/dep/${tok}-${k}-${await sign(box,tok,k)}`;return{...depBits(amt),href:amt>0?`${u}?a=${amt}`:u,link2:`${u}?o=1`};}
 export async function depPage(req,env,path,Q=new URLSearchParams()){const P=(h,b='')=>page(`<h1>${h}</h1>${b}`),m=/^([0-9a-f]{32})-(\d{1,4})-([0-9a-f]{24})$/.exec(path),old=()=>P('הקישור כבר לא פעיל','<p>אפשר לעדכן את ההפקדה באתר.</p>');if(!m)return old();
   const fix=id=>`<p><a href="/#/home?f=${id}">הסכום לא נכון? לתיקון באתר</a></p>`,k=+m[2],box=await mailBox(env),now=monthKey(curLabel());if(!box.key||m[3]!==await sign(box,m[1],k)||k>now||k<now-1)return old();const q=(s,...a)=>env.DB.prepare(s).bind(...a);
   for(let i=0;i<5;i++){const r=await q("SELECT f.id,f.data,f.version,m.participant FROM members m JOIN funds f ON f.id=m.fund WHERE m.mtok=? AND f.status='active'",m[1]).first();if(!r)return old();const s=clean(JSON.parse(r.data)),lab=s.history.find(h=>monthKey(h.label)===k)?.label||monthLabel(k),p=s.participants.find(x=>x.id===r.participant);if(!p)return old();

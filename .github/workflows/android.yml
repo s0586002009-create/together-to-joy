@@ -3,7 +3,7 @@ on:
   push:
     paths: ['android/**', '.github/workflows/android.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,5 +14,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: {gradle-version: '8.11.1'}
       - run: gradle --no-daemon -p android assembleRelease
-      - uses: actions/upload-artifact@v4
-        with: {name: app, path: android/build/outputs/apk/release/*.apk, retention-days: 7}
+      # הקובץ עוד לא חתום, ולכן אי אפשר להתקין אותו. החתימה נעשית מחוץ למאגר
+      - run: |
+          mkdir /tmp/o && cp android/build/outputs/apk/release/*.apk /tmp/o/unsigned.apk && cd /tmp/o
+          git init -q -b app-build && git add . && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "$GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" app-build

@@ -1,7 +1,7 @@
 // ═══ מיילים אוטומטיים: מה צריך לצאת היום, איך המייל נראה, ושליחה דרך תיבת האתר ═══
 import {tplOf,fillT} from './texts.js';
 import {mailOf,tCtx,senderName,depBtn,mEsc as esc} from './mailtext.js';
-import {clean,monthKey,curLabel,isoDay,autoFill,reached,usual,deposit,monthLabel,ordersDue,ordersOf,confirmOrders} from './shared.js';
+import {clean,monthKey,curLabel,isoDay,autoFill,reached,usual,deposit,monthLabel,ordersDue,ordersOf,confirmOrders,weekD,showD} from './shared.js';
 export const DAILY=90;
 const DAY=864e5,BATCH=10;
 // חיבור התיבה נשמר בטבלה site. 0 לא מחובר, 1 רק המנהל הכללי רואה ובודק, 2 פעיל לכולם
@@ -39,7 +39,7 @@ export function dueMails(fund,members,now=new Date()){
   if(reached(s)){if(M.goal&&fresh)for(const m of get)add('goal',m,`goal|${round}|${s.goal}`,{});}
   else{const x=fresh&&mileOf(s,lab);if(x)for(const m of get)if(sees(m))add('mile',m,`mile|${round}|${x.k==='half'||x.k==='near'?x.k+s.goal:x.at}`,x);}
   if(M.engaged&&w.active&&w.since&&today>=w.since&&today<=iso(at(w.since)+6*DAY))for(const m of get)add('engaged',m,`engaged|${round}|${w.name}`,{});
-  if(M.near&&w.active&&w.date&&!reached(s)){const d=addM(w.date,-3);if(today>=d&&today<=iso(at(d)+10*DAY))for(const m of get)add('near',m,`near|${round}|${w.date}`,{});}
+  if(M.near&&w.active&&w.date&&!reached(s)){const d=addM(w.date,-3);if(today>=d&&today<=iso(at(d)+10*DAY))for(const m of get)add('near',m,`near|${round}|${w.date}`,{dt:`${weekD(w.date)}, ${showD(w.date,s.dates)}`});}
   const A=s.archive[0],when=+(/^a(\d{13})$/.exec(A?.id||'')?.[1]||0);if(M.thanks&&when&&now-when<5*DAY&&+now>=when)for(const m of get)add('thanks',m,`thanks|${A.id}`,{ev:A.name,sum:sees(m)?Math.max(0,A.collected-A.carry):0});
   return out;}
 // תשובה: {ok}, או {ok:false,retry} כשברור שלא נשלח. אם הקשר נקטע באמצע לא מנסים שוב, כדי לא לשלוח פעמיים

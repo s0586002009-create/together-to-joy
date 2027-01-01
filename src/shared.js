@@ -5,6 +5,18 @@ export const EMOJI=['😊','👨‍👩‍👧','💑','🏡','⭐','🌟','❤�
 export function monthKey(l){const m=/^(\S+) (\d\d)$/.exec(String(l||'').trim());const i=m?MONTHS.indexOf(m[1]):-1;return i<0?null:(+m[2])*12+i;}
 export const monthLabel=k=>MONTHS[k%12]+' '+String(Math.floor(k/12)).padStart(2,'0');
 export const isoDay=(now=new Date())=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+// ═══ תאריך עברי ═══
+const HEBF=new Intl.DateTimeFormat('he-u-ca-hebrew',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'});
+const gema=n=>{let s='';for(const[v,c]of[[400,'ת'],[300,'ש'],[200,'ר'],[100,'ק'],[90,'צ'],[80,'פ'],[70,'ע'],[60,'ס'],[50,'נ'],[40,'מ'],[30,'ל'],[20,'כ'],[10,'י'],[9,'ט'],[8,'ח'],[7,'ז'],[6,'ו'],[5,'ה'],[4,'ד'],[3,'ג'],[2,'ב'],[1,'א']])while(n>=v&&!(n===15||n===16)){s+=c;n-=v;}if(n===15)s+='טו';if(n===16)s+='טז';return s.length>1?s.slice(0,-1)+'״'+s.slice(-1):s+'׳';};
+export function hebP(iso){const p=HEBF.formatToParts(new Date(iso+'T12:00:00Z')),g=t=>p.find(x=>x.type===t)?.value||'';return{d:+g('day'),m:g('month').replace(/'/g,'׳'),y:+g('year')};}
+export const hebY=y=>gema(y%1000);
+export const hebD=(iso,year=true)=>{const h=hebP(iso);return `${gema(h.d)} ב${h.m}${year?' '+hebY(h.y):''}`;};
+export const gregD=(iso,year=true)=>new Date(iso+'T12:00:00Z').toLocaleDateString('he-IL',{timeZone:'UTC',day:'numeric',month:'long',...(year?{year:'numeric'}:{})});
+export const weekD=iso=>{const n=new Date(iso+'T12:00:00Z').getUTCDay();return n===6?'שבת':'יום '+['ראשון','שני','שלישי','רביעי','חמישי','שישי'][n];};
+// mode: greg, heb, או שניהם
+export const showD=(iso,mode,year=true)=>mode==='greg'?gregD(iso,year):mode==='heb'?hebD(iso,year):`${gregD(iso,year)}, ${hebD(iso,year)}`;
+// חודש לועזי נפרס על שני חודשים עבריים: טבת-שבט תשפ״ז
+export function hebM(label){const k=monthKey(label);if(k===null)return'';const y=2000+Math.floor(k/12),m=k%12,i=d=>new Date(Date.UTC(y,m,d)).toISOString().slice(0,10),a=hebP(i(1)),b=hebP(new Date(Date.UTC(y,m+1,0)).toISOString().slice(0,10));return a.m===b.m?`${a.m} ${hebY(a.y)}`:a.y===b.y?`${a.m}-${b.m} ${hebY(a.y)}`:`${a.m} ${hebY(a.y)}-${b.m} ${hebY(b.y)}`;}
 export function curLabel(now=new Date()){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit'}).formatToParts(now);const g=t=>p.find(x=>x.type===t).value;return MONTHS[+g('month')-1]+' '+g('year').slice(2);}
 // גרש וגרשיים עבריים במקום ' ו-", כדי ששם כמו גמ"ח לא ישבור את הדף ואי אפשר להזריק קוד
 export function txt(v,n=80,nl=false){let s=String(v??'').replace(nl?/[\u0000-\u0009\u000b-\u001f\u007f]/g:/[\u0000-\u001f\u007f]/g,' ').replace(/[<>`\\]/g,'').replace(/&/g,'+').replace(/"/g,'״').replace(/'/g,'׳');return s.slice(0,n);}
@@ -28,7 +40,7 @@ function months(list,ps){const m=new Map();for(const h of arr(list,600)){const l
   r.note=[r.note,txt(h.note,200)].filter(Boolean).join(' · ').slice(0,200);r.locked=r.locked||!!h.locked;}
   return [...m.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);}
 // תזכורות למנהל: מתי לסיים, מתי לצרף את הזוג החדש, ומתי לבדוק מול הגמ״ח
-const todo=t=>{t=t&&typeof t==='object'?t:{};const e=Number(t.every??3);return{fin:date(t.fin),couple:date(t.couple),coupleOf:txt(t.coupleOf),check:date(t.check),bonus:date(t.bonus),ord:Math.round(num(t.ord,1e4)),ordD:date(t.ordD),ordM:!!t.ordM,every:[0,1,3,6,12].includes(e)?e:3,last:date(t.last),lastA:num(t.lastA),lastT:num(t.lastT)};};
+const todo=t=>{t=t&&typeof t==='object'?t:{};const e=Number(t.every??3);return{fin:date(t.fin),couple:date(t.couple),coupleOf:txt(t.coupleOf),check:date(t.check),bonus:date(t.bonus),ord:Math.round(num(t.ord,1e4)),ordD:date(t.ordD),ordM:!!t.ordM,start:!!t.start,every:[0,1,3,6,12].includes(e)?e:3,last:date(t.last),lastA:num(t.lastA),lastT:num(t.lastT)};};
 // מיילים אוטומטיים: כבוי עד שמנהל המשפחה מדליק
 const mails=m=>{m=m&&typeof m==='object'?m:{};return{on:!!m.on,remind:m.remind!==false,todo:m.todo!==false,goal:m.goal!==false,mile:m.mile!==false,engaged:m.engaged!==false,near:m.near!==false,thanks:m.thanks!==false,order:m.order!==false,tone:['formal','fun'].includes(m.tone)?m.tone:'warm',reply:m.reply!==false,by:['boss','name','fund','fundsite','site','heb','own'].includes(m.by)?m.by:'both',byText:txt(m.byText,40).trim(),boss:txt(m.boss,120),
   step:[0,5000,10000,20000].includes(m.step)?m.step:10000,points:Array.isArray(m.points)?[...new Set(m.points.map(x=>num(x)).filter(x=>x>0))].sort((a,b)=>a-b).slice(0,30):[],own:Object.fromEntries(MKIND.map(k=>[k,txt(m.own?.[k],400,true).trim()]))};};
@@ -36,7 +48,7 @@ export function clean(s){s=s&&typeof s==='object'?s:{};const w=s.wedding||{},par
   return{goal:num(s.goal),deadline:date(s.deadline),savingsLocation:txt(s.savingsLocation,160),fundName:txt(s.fundName),aboutText:txt(s.aboutText,3000,true),reminderDay:Math.min(28,Math.max(1,Math.round(num(s.reminderDay))||20)),
     wedding:{active:!!w.active,soon:!w.active&&!!w.soon,name:txt(w.name),date:date(w.date),since:date(w.since),target:num(w.target)},participants,history:months(s.history,participants),
     archive:arr(s.archive,50).map(a=>{const d=a.detail&&typeof a.detail==='object'?a.detail:null,dp=d?people(d.participants):[];return{id:okId(a.id)?String(a.id):'a'+num(a.ts),name:txt(a.name),date:date(a.date),collected:num(a.collected),months:num(a.months),participants:num(a.participants),left:num(a.left),carry:num(a.carry),mine:num(a.mine),archivedAt:txt(a.archivedAt,20),...(d?{detail:{participants:dp,history:months(d.history,dp)}}:{})};}),
-    carry:num(s.carry),carryOf:txt(s.carryOf),todo:todo(s.todo),mails:mails(s.mails),gem:gemMap(s.gem,participants),bonus:num(s.bonus),
+    carry:num(s.carry),carryOf:txt(s.carryOf),todo:todo(s.todo),mails:mails(s.mails),gem:gemMap(s.gem,participants),bonus:num(s.bonus),dates:['greg','heb'].includes(s.dates)?s.dates:'both',
     asks:arr(s.asks,60).filter((x,i,l)=>participants.some(p=>p.id===String(x.p))&&num(x.to)>num(x.from)&&l.findIndex(y=>y.p===x.p)===i).map(x=>({id:'t'+x.p,p:String(x.p),from:num(x.from),to:num(x.to)})),
     changelog:arr(s.changelog,80).map(c=>({id:okId(c.id)?String(c.id):'c'+num(c.ts,1e15),ts:num(c.ts,1e15),msg:txt(c.msg,240),date:txt(c.date,40)}))};}
 const hash=s=>{let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619);}return h>>>0;};

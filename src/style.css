@@ -118,3 +118,6 @@ body:has(.party) #toast{visibility:hidden}
 #previewBar button{white-space:nowrap;flex:none}
 
 .cpick{width:100%;min-height:50px;font-size:16px;margin:2px 0 4px}.tel{display:flex;align-items:flex-end;gap:10px}.tel .field{flex:1;min-width:0}.tel .btn{min-height:56px;font-size:16px;padding:0 18px}.cal{margin-top:10px;min-height:48px;font-size:16px}.cts>div{display:flex;flex-direction:column;gap:10px;max-height:88dvh}.ctl{overflow-y:auto;flex:1;min-height:180px}.ctl span span{display:block}.ctl [dir=ltr]{text-align:right}.ctl b{font-weight:500}
+
+.cnt{font-size:19px;font-weight:700;margin-top:8px;color:var(--o);text-wrap:balance}.two2{grid-template-columns:1fr 1fr}
+.ptr{position:fixed;top:-50px;left:50%;z-index:96;width:44px;height:44px;border-radius:50%;background:#fff;color:var(--b);display:grid;place-items:center;box-shadow:0 2px 10px #0004;opacity:0;pointer-events:none;transform:translate(-50%,0);transition:transform .2s,opacity .2s}.ptr.mv{transition:none}.ptr.go svg{animation:ptr .8s linear infinite}@keyframes ptr{to{transform:rotate(360deg)}}

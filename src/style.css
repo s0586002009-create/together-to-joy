@@ -112,3 +112,7 @@ body:has(.party) #toast{visibility:hidden}
 .kinds{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.kinds button{border:0;border-radius:12px;min-height:46px;padding:0 16px;background:var(--soft);color:var(--ink)}.kinds [aria-pressed=true]{background:var(--b);color:var(--c);font-weight:700}.mkind{padding:0;margin-top:4px}.mkind p{margin-top:12px}[data-box] h3{margin:18px 0 0;font-size:17px;font-weight:500}.btn:disabled{opacity:.5;cursor:default}
 
 .appb{display:flex;align-items:center;gap:14px;margin-top:22px;padding:16px 18px;border:1px solid var(--ln);border-radius:16px}.appb>span{flex:1;min-width:0}.appb>span>*{display:block}.appb b{font-weight:500}.appb>div{display:flex;gap:10px}.appb .btn{min-height:48px;padding:0 18px;font-size:16px;white-space:nowrap}@media(max-width:620px){.appb{flex-wrap:wrap}.appb>div{width:100%}.appb .btn{flex:1;padding:0 10px}}
+
+/* בטלפון: שורה חומה קבועה למעלה בכל מסך, במקום הכותרת הלבנה */
+@media(max-width:899px){.top,.top.wide{position:sticky;top:0;z-index:30;max-width:none;background:var(--b);color:var(--c);padding:4px 16px;min-height:52px}.top h1,.top .back{color:var(--c)}.top h1{font-size:21px}.top .back{margin-inline-start:-10px}.top .exit{color:#d9c6b4}.top :focus-visible{outline-color:var(--c)}.page{padding-top:22px}.simb{scroll-margin-top:66px}}
+#previewBar button{white-space:nowrap;flex:none}

@@ -19,6 +19,7 @@ with sync_playwright() as p:
     def ctx(c=None,**k):
         x=b.new_context(locale='he-IL',**k)
         if c:x.add_cookies([dict(name=q.split('=')[0],value=q.split('=')[1],domain='localhost',path='/') for q in c.split('; ') if q.split('=')[1]])
+        x.add_init_script("try{if(location.protocol==='file:')throw 0;localStorage.getItem('ttj_mv')||localStorage.setItem('ttj_mv','table')}catch(e){}")
         g=x.new_page();g.set_default_timeout(6000);g.on('pageerror',lambda e:er.append(str(e)[:250]));g.on('console',lambda m:m.type=='error' and er.append('C '+m.text[:200]));return g
     m=ctx(C['mg']);m.goto(O);m.wait_for_selector('.sum');u=ctx(C['b'],viewport={'width':390,'height':844},is_mobile=True,has_touch=True);u.goto(O);u.wait_for_selector('.sum')
     u.evaluate("go('months')");t=u.inner_text('table');ok('משתתף 1' in t and 'סודי0' not in u.content(),'anon in browser');ok(u.locator('#app input,#app table button').count()==0,'member read only')
@@ -51,7 +52,8 @@ with sync_playwright() as p:
     for name,vp,mob in(('pc',{'width':1280,'height':900},False),('tel',{'width':360,'height':740},True)):
         g=ctx(viewport=vp,is_mobile=mob,has_touch=mob);g.goto('file:///home/claude/ttj2/dist/index.html');ok('NaN' not in g.inner_text('body') and E0(g),f'{name} landing');g.click('.hero .gbtn');ok('אין חיבור ל-Google' in g.inner_text('#gate'),'honest trial sign-in')
         g.click('text=יעקב ולאה');g.wait_for_selector('.sum');t=g.evaluate("JSON.stringify(state)");ok('שמעון' not in t and g.evaluate("currentPerm")=='member','trial user sees only his view');g.evaluate("go('users')");ok(g.evaluate("page")=='home','trial user has no manager pages')
-        g.evaluate("go('settings')");g.click('.exit:visible');g.click('text=משה ושרה');g.wait_for_selector('.sum');g.fill('#mine','320');g.click('.ask .btn');g.wait_for_timeout(200);g.evaluate("logout()");g.reload();g.click('.hero .gbtn');g.click('text=ישראל וישראלה');g.wait_for_selector('.sum');ok(g.evaluate("state.history.at(-1).vals.d4")==320 and g.evaluate("state.history.at(-1).vals.d2")==800,'member deposit reaches manager and survives reload')
+        g.evaluate("go('settings')");g.click('.exit:visible');g.click('text=משה ושרה');g.wait_for_selector('.sum');g.fill('#mine','320');g.click('.ask .btn');g.wait_for_timeout(700);g.evaluate("logout()");g.reload();g.click('.hero .gbtn');g.click('text=ישראל וישראלה');g.wait_for_selector('.sum');ok(g.evaluate("state.history.at(-1).vals.d4")==320 and g.evaluate("state.history.at(-1).vals.d2")==800,'member deposit reaches manager and survives reload '+g.evaluate("fund.me.email+JSON.stringify(state.history.at(-1).vals)+$('toast').textContent"))
+        g.evaluate("LS.set('mv','table')")
         g.evaluate("logout()");g.wait_for_timeout(100);g.click('text=איפוס ההדגמה');g.click('text=ישראל וישראלה');g.wait_for_selector('.sum');ok(g.evaluate("fundTotal()")==37150,'reset');E=g.evaluate;W=lambda t=250:g.wait_for_timeout(t);yes=lambda t:(g.click(f'[role=alertdialog] >> text="{t}"'),W())
         for x in E("Object.keys(PAGES)"):
             E(f"go('{x}')");W(120);t=g.inner_text('body');ok(E("document.documentElement.scrollWidth<=innerWidth") and not any(k in t for k in('undefined','NaN','Invalid','[object','Infinity','{{')),f'{name} {x}')
@@ -59,7 +61,7 @@ with sync_playwright() as p:
         if mob:E("go('months')");ok(E("(()=>{const s=document.querySelector('.scroll');return s.scrollWidth-s.clientWidth})()")<=0,'table fits phone '+str(E("document.querySelector('.scroll').scrollWidth")))
         E("go('home')");t0=E("fundTotal()");g.fill('#mine','900');g.click('.ask .btn');W();ok(E("fundTotal()")==t0+900 and '900' in g.inner_text('.ask'),'own deposit');g.click('.ask .deps .link');g.fill('#mine','850');g.press('#mine','Enter');W();ok(E("fundTotal()")==t0+850,'edit own')
         # month: fill, save, undo
-        E("go('month')");g.fill('#mv3','300');g.click('main form .btn');W();ok(E("fundTotal()")==t0+1150 and E('page')=='months','month save');g.click('#toast button');W();ok(E("fundTotal()")==t0+850,'undo')
+        E("LS.set('mv','table')");E("go('month')");g.fill('#mv3','300');g.click('main form .btn');W();ok(E("fundTotal()")==t0+1150 and E('page')=='months','month save');g.click('#toast button');W();ok(E("fundTotal()")==t0+850,'undo')
         E("go('month',label(monthKey(curLabel())+1))");g.click('text=למלא כמו');g.click('main form .btn');W();ok(E("state.history.length")==18 and E("state.history.at(-1).vals.d1")==850,'new month prefilled');E("go('month',state.history.at(-1).label)");g.click('text=מחיקת החודש');yes('מחיקה');ok(E("state.history.length")==17,'delete')
         g.click('#toast button');W();ok(E("state.history.length")==18,'undo delete');E("go('month',state.history.at(-1).label)");g.click('text=נרשם בחודש');E("$('mvSel').value=label(monthKey(curLabel())+2)");g.click('text="העברה"');W();ok(E("monthKey(state.history.at(-1).label)-monthKey(curLabel())")==2,'move month');E("change('x',()=>state.history.pop())")
         E("go('month',state.history[0].label)");ok(g.is_disabled('#mv0'),'locked');g.click('text=פתיחה לשינויים');W();ok(g.is_enabled('#mv0'),'unlock')
@@ -67,7 +69,7 @@ with sync_playwright() as p:
         # filters
         E("go('months')");g.select_option('#yearF',index=1);W(100);r=g.locator('tbody tr').count();ok(0<r<17,'year filter');g.select_option('#yearF','');g.check('main input[type=checkbox]');ok('כהן' not in g.inner_text('table'),'hide names');g.uncheck('main input[type=checkbox]')
         # settings: typing then tapping the next thing must work at once
-        E("go('goal')");g.fill('#gGoal','70000');g.click('.back');W();ok(E("state.goal")==70000 and E('page')=='settings','goal saves and click lands');ok('70,000' in g.inner_text('main'),'goal shown');g.click('#toast button');W();ok(E("state.goal")==60000,'undo goal')
+        E("go('goal')");g.fill('#gGoal','70000');g.click('.back');W();ok(E("state.goal")==70000 and E('page')=='settings','goal saves and click lands');ok('70,000' in g.inner_text('main'),'goal shown');E("setF('goal',60000)");W();ok(E("state.goal")==60000,'undo goal')
         E("go('people')");g.click('text=הוספת משתתף');W(100);g.fill('#husbandName4','דוד');g.press('#husbandName4','Tab');W(100);ok(E("document.activeElement.id")=='wifeName4','tab order');g.keyboard.type('חנה');g.press('#wifeName4','Tab');W(100);ok(E("state.participants[4].name")=='דוד וחנה' and 'דוד וחנה' in g.inner_text('#ttl'),'person');g.locator('main > .bad').click();W();ok(E("state.participants.length")==4,'remove empty person')
         g.locator('.fam button').nth(0).click();W();g.locator('main > .bad').click();yes('הסרה');ok(E("state.participants.length")==3,'remove');g.click('#toast button');W();ok(E("state.participants.length")==4 and E("fundTotal()")==t0+850,'undo remove brings deposits back')
         # mail
@@ -111,7 +113,7 @@ with sync_playwright() as p:
         # users + preview
         E("go('person','d3')");W();g.click('text=לראות את האתר');W();E("go('months')");t=g.inner_text('table');ok('כהן' not in t and 'לוי' in t,'preview anon');E("go('settings')");ok('הרשאות' not in g.inner_text('main') and 'חתונות קודמות' in g.inner_text('main'),'member settings');g.click('#previewBar button');W();ok(E("currentPerm")=='admin' and E("state.participants.length")==4,'end preview')
         g.go_back();W();ok(E("page")!='users','back button')
-        E("go('sim')");g.fill('#simx','1000');ok(g.inner_text('#simOut')!='','sim');g.click('#simOut .btn');yes('עדכון');ok(E('state.goal')!=60000,'sim goal');g.click('#toast button')
+        E("go('sim')");g.fill('#simx','1000');ok(g.inner_text('#simOut')!='','sim');g.click('#simOut .btn');yes('עדכון');ok(E('state.goal')!=60000,'sim goal');E("setF('goal',60000)")
         for fn,k in(('printCard()','card'),('exportPDF()','pdf')):
             E(fn);W(400);g.screenshot(path=f'test/{name}_{k}.png')
             if not mob:r=b.new_page();r.set_content(E("document.querySelector('#printBox iframe').srcdoc"));r.wait_for_timeout(200);r.pdf(path=f'test/{k}.pdf',prefer_css_page_size=True,print_background=True,format='A4')

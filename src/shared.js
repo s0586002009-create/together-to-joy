@@ -13,7 +13,7 @@ const okId=v=>/^[\w-]{1,60}$/.test(String(v))&&!['__proto__','constructor','prot
 const date=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')?v:'';
 const arr=(v,n)=>Array.isArray(v)?v.slice(0,n).filter(x=>x&&typeof x==='object'):[];
 export const MKIND=['remind','mile','goal','engaged','near','thanks'];
-function people(list){const seen=new Set();return arr(list,60).filter(p=>okId(p.id)&&!seen.has(String(p.id))&&seen.add(String(p.id))).map((p,i)=>({id:String(p.id),name:txt(p.name),husbandName:txt(p.husbandName,40),wifeName:txt(p.wifeName,40),familyName:txt(p.familyName,40),emoji:EMOJI.includes(p.emoji)?p.emoji:'',target:num(p.target),color:/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:PAL[i%PAL.length],locked:!!p.locked,fixedMonthly:num(p.fixedMonthly),auto:!!p.auto&&num(p.fixedMonthly)>0,autoDay:Math.min(28,Math.max(1,Math.round(num(p.autoDay))||10)),autoLast:Math.round(num(p.autoLast,1e4)),skip:MKIND.filter(k=>Array.isArray(p.skip)&&p.skip.includes(k))}));}
+function people(list){const seen=new Set();return arr(list,60).filter(p=>okId(p.id)&&!seen.has(String(p.id))&&seen.add(String(p.id))).map((p,i)=>({id:String(p.id),name:txt(p.name),husbandName:txt(p.husbandName,40),wifeName:txt(p.wifeName,40),familyName:txt(p.familyName,40),emoji:EMOJI.includes(p.emoji)?p.emoji:'',target:num(p.target),color:/^#[0-9a-f]{6}$/i.test(p.color||'')?p.color:PAL[i%PAL.length],locked:!!p.locked,fixedMonthly:num(p.fixedMonthly),auto:!!p.auto&&num(p.fixedMonthly)>0,autoDay:Math.min(28,Math.max(1,Math.round(num(p.autoDay))||10)),autoLast:Math.round(num(p.autoLast,1e4)),see:['solo','own','anon','names'].includes(p.see)?p.see:'',skip:MKIND.filter(k=>Array.isArray(p.skip)&&p.skip.includes(k))}));}
 // מי זה מי בדוח של הגמ״ח, כדי שבפעם הבאה הכול יתמלא לבד
 const gemMap=(g,ps)=>Object.fromEntries(Object.entries(g&&typeof g==='object'&&!Array.isArray(g)?g:{}).slice(0,40).map(([k,l])=>[txt(k,60),arr(l,8).filter(x=>ps.some(p=>p.id===String(x.p))).map(x=>({p:String(x.p),a:num(x.a)}))]).filter(([k,l])=>k&&!['__proto__','constructor','prototype'].includes(k)&&l.length));
 // כמה הפקדות באותו חודש: לכל אחת סכום ותאריך, והסכום של החודש הוא תמיד החיבור שלהן
@@ -30,7 +30,7 @@ function months(list,ps){const m=new Map();for(const h of arr(list,600)){const l
 // תזכורות למנהל: מתי לסיים, מתי לצרף את הזוג החדש, ומתי לבדוק מול הגמ״ח
 const todo=t=>{t=t&&typeof t==='object'?t:{};const e=Number(t.every??3);return{fin:date(t.fin),couple:date(t.couple),coupleOf:txt(t.coupleOf),check:date(t.check),every:[0,1,3,6,12].includes(e)?e:3,last:date(t.last),lastA:num(t.lastA),lastT:num(t.lastT)};};
 // מיילים אוטומטיים: כבוי עד שמנהל המשפחה מדליק
-const mails=m=>{m=m&&typeof m==='object'?m:{};return{on:!!m.on,remind:m.remind!==false,todo:m.todo!==false,goal:m.goal!==false,mile:m.mile!==false,engaged:m.engaged!==false,near:m.near!==false,thanks:m.thanks!==false,reply:m.reply!==false,by:['boss','name','fund','site','heb'].includes(m.by)?m.by:'both',boss:txt(m.boss,120),
+const mails=m=>{m=m&&typeof m==='object'?m:{};return{on:!!m.on,remind:m.remind!==false,todo:m.todo!==false,goal:m.goal!==false,mile:m.mile!==false,engaged:m.engaged!==false,near:m.near!==false,thanks:m.thanks!==false,reply:m.reply!==false,by:['boss','name','fund','fundsite','site','heb','own'].includes(m.by)?m.by:'both',byText:txt(m.byText,40).trim(),boss:txt(m.boss,120),
   step:[0,5000,10000,20000].includes(m.step)?m.step:10000,points:Array.isArray(m.points)?[...new Set(m.points.map(x=>num(x)).filter(x=>x>0))].sort((a,b)=>a-b).slice(0,30):[],own:Object.fromEntries(MKIND.map(k=>[k,txt(m.own?.[k],400,true).trim()]))};};
 export function clean(s){s=s&&typeof s==='object'?s:{};const w=s.wedding||{},participants=people(s.participants);
   return{goal:num(s.goal),deadline:date(s.deadline),savingsLocation:txt(s.savingsLocation,160),fundName:txt(s.fundName),aboutText:txt(s.aboutText,3000,true),reminderDay:Math.min(28,Math.max(1,Math.round(num(s.reminderDay))||20)),
@@ -45,7 +45,7 @@ export function view(state,me){
   if(me.manager)return state;
   const s=structuredClone(state),mine=s.participants.find(p=>p.id===me.participant)||null;
   // הזוג שביקש להעלות את היעד רואה כבר את היעד החדש, ולידו שהוא ממתין לאישור. אחרים לא רואים את הבקשה
-  s.asks=s.asks.filter(x=>mine&&x.p===mine.id&&mine.target<x.to);if(s.asks[0])mine.target=s.asks[0].to;delete s.todo;delete s.mails;delete s.gem;s.participants.forEach(p=>{if(p!==mine)delete p.skip;});
+  s.asks=s.asks.filter(x=>mine&&x.p===mine.id&&mine.target<x.to);if(s.asks[0])mine.target=s.asks[0].to;delete s.todo;delete s.mails;delete s.gem;s.participants.forEach(p=>{delete p.see;if(p!==mine)delete p.skip;});
   s.archive.forEach(a=>a.mine=mine?(a.detail?.history||[]).reduce((t,h)=>t+(h.vals[mine.id]||0),0):0);if(me.amounts&&me.names)return s;
   const mineItems=h=>mine&&h.items&&Object.hasOwn(h.items,mine.id)?{[mine.id]:h.items[mine.id]}:{};
   if(me.total===false&&!me.amounts){ // רק הסכום שלו: שום נתון משותף לא יוצא מהשרת

@@ -22,10 +22,12 @@ function merge(b,m,t){if(eq(m,b))return t;if(eq(t,b)||eq(m,t))return m;
   if(m&&t&&typeof m==='object'&&typeof t==='object'){const o={};for(const k of new Set([...Object.keys(t),...Object.keys(m)]))o[k]=k in m&&k in t?merge(b?.[k],m[k],t[k]):k in m?m[k]:t[k];return o;}
   return m;}
 function status(t,c=''){const e=$('saveState');e.textContent=t;e.className=c;}
-function saveToStorage(){if(!fund||preview||currentPerm!=='admin')return;if(eq(state,base)){if(!saving){clearTimeout(saveT);status('');}return;}status('שומר…');clearTimeout(saveT);saveT=setTimeout(push,700);}
+function saveToStorage(){if(!fund||preview||currentPerm!=='admin')return;if(eq(state,base)){if(!saving){clearTimeout(saveT);status('');}return;}clearTimeout(savedT);clearTimeout(saveT);saveT=setTimeout(push,700);}
+// 'נשמר' מופיע פעם אחת, כשמפסיקים לשנות, ולא אחרי כל תיבה
+let savedT;function savedSoon(){clearTimeout(savedT);savedT=setTimeout(()=>{if(fund&&eq(clean(state),base)){status('הכול נשמר ✓','ok');savedT=setTimeout(()=>status(''),1800);}},2200);}
 async function push(){
   if(saving||!fund||preview)return;const sent=clean(state);if(eq(sent,base)){status('');return;}saving=true;let again=0;
-  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';cheerOn(r.cheer);status('נשמר ✓','ok');setTimeout(()=>{if($('saveState').textContent==='נשמר ✓')status('')},2500);}
+  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';cheerOn(r.cheer);if(!again)savedSoon();}
   catch(e){if(e.conflict){adopt(e.conflict.data,e.conflict.version);again=50;}else if(e.offline){status('אין חיבור, ננסה שוב','bad');again=5000;}else{status('לא נשמר','bad');fail(e);}}
   saving=false;if(again)setTimeout(push,again);else if(!eq(clean(state),base))saveToStorage();}
 function adopt(data,version){const old=base;state=clean(merge(old,clean(state),data));base=data;fund.version=version;refreshAll();}
@@ -52,7 +54,7 @@ function loadDemo(){if(demo)return;try{const d=JSON.parse(LS.get('demo')||'null'
 function startDemo(email='manager@example.com'){loadDemo();const u=demo.users.find(x=>x.email===email);if(!u){roles();return;}u.seen=Date.now();demo.me=email;saveDemo();SS('demo',email);const p=demo.data.participants.find(x=>x.id===u.participant);session={demo:1,name:p?rawName(p):email,email,owner:email==='manager@example.com',profile:{},funds:[]};enter('demo');}
 async function demoApi(...a){const r=await demoDo(...a);if(a[0]!=='GET')saveDemo();return r;}
 async function demoDo(M,p,b){const c=x=>structuredClone(x),D=demo,U=D.users.find(u=>u.email===D.me)||{},me={email:D.me,manager:!!U.manager,participant:U.participant,amounts:!!U.amounts,names:!!U.names,total:!!U.manager||!!U.amounts||U.total!==false},F=()=>({data:view(c(D.data),me),version:D.v,me,sig:''+D.v,cheer:reached(D.data)&&!U.cheer}),again=()=>{if(!reached(D.data))D.users.forEach(u=>u.cheer=0);};p=p.split('?')[0].split('/');if(p[0]==='admin'?!session.owner:p[0]==='fund'&&!me.manager&&(p[2]?!['mine','cheer'].includes(p[2]):M!=='GET'))throw Error('רק למנהל.');
-  if(p[0]==='admin'){if(p[1]==='about')return{sent:b.test?1:b.to.length,failed:[],left:80};const f=D.funds.find(x=>x.id===b?.id);if(M==='POST')f.status=b.status;if(M==='DELETE')D.funds=D.funds.filter(x=>x!==f);return{funds:c(D.funds)};}
+  if(p[0]==='admin'){if(p[1]==='about')return{sent:b.test?1:b.to.length,failed:[],left:80};const f=D.funds.find(x=>x.id===b?.id);if(M==='POST'&&f)f.status=b.status;if(M==='DELETE')D.funds=D.funds.filter(x=>x!==f);if(p[1]==='allow'){D.allow??=[];if('open'in b)D.open=b.open;if(b.add)D.allow.push(...b.add);if(b.remove)D.allow=D.allow.filter(x=>x!==b.remove);}return{funds:c(D.funds),open:!!D.open,allow:c(D.allow||[])};}
   if(p[0]==='me')return c(session);if(p[0]!=='fund')return{};
   if(!p[2]){if(M==='PUT'){D.backups.unshift({ts:Date.now(),data:c(D.data)});D.backups.length=Math.min(20,D.backups.length);D.data=clean(b.data);D.v++;again();return{version:D.v,cheer:reached(D.data)&&!U.cheer};}if(autoFill(D.data)){D.v++;saveDemo();}return F();}
   if(p[2]==='cheer'){U.cheer=1;return{};}

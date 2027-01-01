@@ -29,7 +29,7 @@ export function dueMails(fund,members,now=new Date()){
   const get=members.filter(m=>m.mail&&!m.moff),lab=curLabel(now),k=monthKey(lab),h=s.history.find(x=>monthKey(x.label)===k),name=m=>{const p=s.participants.find(p=>p.id===m.participant);return p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'';};
   const bosses=members.filter(m=>m.manager),boss=bosses.find(m=>m.email===M.boss)||bosses.find(m=>m.ukey===fund.creator)||bosses[0];
   const bp=boss&&s.participants.find(p=>p.id===boss.participant),from=boss?[bp?.husbandName,bp?.familyName].filter(Boolean).join(' ')||bp?.name||boss.name||'':'';
-  const from1=senderName(M.by,from,s.fundName),add=(kind,m,id,o)=>s.participants.find(p=>p.id===m.participant)?.skip.includes(kind)||out.push({id:[fund.id,m.ukey,id].join('|'),kind,to:m.email,ukey:m.ukey,fund:fund.id,tok:m.mtok,who:name(m),fundName:s.fundName,ev:s.wedding.active&&s.wedding.name||'',own:M.own[kind],...(boss&&boss.ukey!==m.ukey&&kind!=='task'?{...(M.reply?{replyTo:boss.email}:{}),from:from1}:{}),...o});
+  const from1=senderName(M.by,from,s.fundName,M.byText),add=(kind,m,id,o)=>s.participants.find(p=>p.id===m.participant)?.skip.includes(kind)||out.push({id:[fund.id,m.ukey,id].join('|'),kind,to:m.email,ukey:m.ukey,fund:fund.id,tok:m.mtok,who:name(m),fundName:s.fundName,ev:s.wedding.active&&s.wedding.name||'',own:M.own[kind],...(boss&&boss.ukey!==m.ukey&&kind!=='task'?{...(M.reply?{replyTo:boss.email}:{}),from:from1}:{}),...o});
   if(M.remind&&+today.slice(8)>=s.reminderDay&&!h?.locked)for(const m of get){const p=s.participants.find(x=>x.id===m.participant);if(p&&!p.locked&&!(h?.vals[p.id]>0)&&!(p.auto&&p.autoLast<k))add('remind',m,'remind|'+k,{month:lab.split(' ')[0]});}
   const w=s.wedding,sees=m=>m.manager||m.amounts||m.total,fresh=now-fund.updated<4*DAY,round=s.archive.length;
   const t=M.todo&&task(s,today);if(t)for(const m of get)if(m.manager)add('task',m,`task|${t.k}|${t.due}`,{ev:'',...t,own:''});
@@ -68,3 +68,20 @@ export async function offPage(req,env,tok){const m=/^[0-9a-f]{32}$/.test(tok)&&a
   if(!m)return page('<h1>הקישור כבר לא פעיל</h1><p>אפשר לשנות את זה באתר, ב"הפרטים שלי".</p>');
   if(req.method==='POST'){const off=(await req.text())==='on=1'?0:1;await env.DB.prepare('UPDATE members SET moff=? WHERE mtok=?').bind(off,tok).run();m.moff=off;}
   const n=esc(m.name);return page(m.moff?`<h1>המיילים הופסקו</h1><p>לא יישלחו אליך יותר מיילים אוטומטיים מהקופה "${n}".</p><form method="post"><input type="hidden" name="on" value="1"><button>להחזיר את המיילים</button></form>`:`<h1>להפסיק את המיילים?</h1><p>לא יישלחו אליך יותר מיילים אוטומטיים מהקופה "${n}".</p><form method="post"><button>הפסקת המיילים</button></form>`);}
+
+export const siteGet=async(env,k)=>(await env.DB.prepare('SELECT v FROM site WHERE k=?').bind(k).first())?.v||'';
+const log=(env,fund)=>env.DB.prepare('INSERT INTO mails(id,fund,day,ts,ok,tries) VALUES(?,?,?,?,1,1)').bind('sys|'+crypto.randomUUID(),fund,isoDay(),Date.now()).run();
+const left=async env=>DAILY+5-(await env.DB.prepare('SELECT COUNT(*) n FROM mails WHERE day=? AND ok>0').bind(isoDay()).first()).n;
+// הקופה אושרה: הודעה למי שפתח אותה
+export async function sysMail(env,box,site,kind,f,id){if(!box.level||restDay(isoDay())||await left(env)<1)return;const u=await env.DB.prepare('SELECT email,name FROM users WHERE ukey=?').bind(f.creator).first();if(!u)return;
+  const r=await relay(box,mailOf({kind:'note',subj:'הקופה שלכם אושרה! 🎉',own:`הקופה "${f.name}" פתוחה, ואפשר להתחיל.`,to:u.email,fund:id,who:u.name,btn:'כניסה לקופה'},site));if(r.ok)await log(env,id);}
+// הודעה למנהל הכללי על קופה חדשה. כשצריך אישור, הכפתור במייל פותח דף עם לחיצה אחת
+export async function tellBoss(env,box,site,f){if(await left(env)<1)return;const o=env.OWNER,pend=f.st==='pending',t=[...crypto.getRandomValues(new Uint8Array(24))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  if(pend)await env.DB.batch([env.DB.prepare("DELETE FROM site WHERE k LIKE 'do|%' AND json_extract(v,'$.till')<?").bind(Date.now()),env.DB.prepare('INSERT INTO site(k,v) VALUES(?,?)').bind('do|'+t,JSON.stringify({id:f.id,till:Date.now()+30*DAY}))]);
+  const r=await relay(box,mailOf({kind:'note',subj:pend?`בקשה לפתוח קופה: ${f.name}`:`נפתחה קופה: ${f.name}`,own:`${f.who} (${f.mail}) ${pend?'מבקשים לפתוח':'פתחו'} את הקופה "${f.name}".`,to:o,btn:pend?'לאישור בלחיצה':'לניהול הכללי',href:pend?`${site}/do/${t}`:`${site}/#/owner`},site));if(r.ok)await log(env,f.id);}
+// פתיחת הקישור לא עושה כלום, כי יש תוכנות מייל שפותחות קישורים לבד. רק הלחיצה בדף
+export async function doPage(req,env,url,tok){const bad=()=>page('<h1>הקישור כבר לא פעיל</h1><p>אולי הבקשה כבר טופלה. אפשר לראות את כל הקופות בניהול הכללי.</p>'),q=(s,...a)=>env.DB.prepare(s).bind(...a);
+  const v=/^[0-9a-f]{48}$/.test(tok)&&await siteGet(env,'do|'+tok);let j;try{j=JSON.parse(v);}catch{}if(!j||j.till<Date.now())return bad();const f=await q('SELECT name,status,creator FROM funds WHERE id=?',j.id).first();if(!f||f.status!=='pending')return bad();
+  if(req.method!=='POST')return page(`<h1>לאשר את הקופה?</h1><p>"${esc(f.name)}"</p><form method="post"><button>אישור</button></form>`);
+  await env.DB.batch([q("UPDATE funds SET status='active' WHERE id=? AND status='pending'",j.id),q('DELETE FROM site WHERE k=?','do|'+tok)]);await sysMail(env,await mailBox(env),url.origin,'ok',f,j.id).catch(e=>console.error(e));
+  return page(`<h1>הקופה אושרה</h1><p>"${esc(f.name)}" פתוחה, והמשפחה יכולה להתחיל.</p>`);}

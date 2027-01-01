@@ -30,7 +30,7 @@ function mailLinks(){const t=mailPick(),e=encodeURIComponent,to=t.map(e).join(',
 // תצוגה חיה: אותו קוד שבונה את המייל בשרת
 let prevT;const putPrev=(el,m)=>{if($('mFrom'))$('mFrom').textContent='מאת: '+m.name;el.srcdoc=noImg(m.html);};
 function prevMail(){$('mByBox').hidden=$('mBy').value!=='own';clearTimeout(prevT);prevT=setTimeout(()=>{if(!$('mPrev'))return;const{k}=mArg(),u=users.find(u=>u.email===mailPick()[0]),p=u&&pById(u.participant);
-  putPrev($('mPrev'),mailOf({kind:k==='about'?'about':'note',subj:txt($('mSub').value,150),btn:{remind:'לעדכון ההפקדה',invite:'כניסה לאתר'}[k],own:txt($('mBody').value,4000,true),from:senderName($('mBy').value,myName(),state.fundName,txt($('mByT').value,40)),fundName:state.fundName,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:''},location.origin));},150);}
+  putPrev($('mPrev'),mailOf({kind:k==='about'?'about':'note',subj:txt($('mSub').value,150),btn:k==='remind'?depBtn(p?usual(state,p.id):0):{invite:'כניסה לאתר'}[k],...(k==='remind'?{link2:'#',btn2:'לכניסה לאתר'}:{}),own:txt($('mBody').value,4000,true),from:senderName($('mBy').value,myName(),state.fundName,txt($('mByT').value,40)),fundName:state.fundName,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:''},location.origin));},150);}
 // בשרת יש מנה של 10 בכל פעם, אז רשימה ארוכה יוצאת בכמה מנות
 async function sendMany(path,o,to){let sent=0;const bad=[];for(let i=0;i<to.length;i+=10){const r=await api('POST',path,{...o,to:to.slice(i,i+10)});sent+=r.sent;bad.push(...r.failed);}return{sent,bad};}
 const sentMsg=r=>r.bad.length?`נשלחו ${r.sent}. לא נשלח אל: ${r.bad.join(', ')}`:r.sent===1?'המייל נשלח':`נשלחו ${r.sent} מיילים`;

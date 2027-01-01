@@ -1,7 +1,7 @@
 import {PRIVACY} from './privacy.js';
-import {mailBox,relay,runMails,offPage,doPage,tellBoss,siteGet,sysMail,restDay,DAILY} from './post.js';
+import {mailBox,relay,runMails,offPage,doPage,depPage,depLink,tellRaise,tellBoss,siteGet,sysMail,restDay,DAILY} from './post.js';
 import {mailOf,senderName} from './mailtext.js';
-import {clean,view,deposit,raise,autoFill,reached,curLabel,isoDay,txt,EMOJI} from './shared.js';
+import {clean,view,deposit,raise,autoFill,reached,curLabel,isoDay,txt,EMOJI,usual,monthKey} from './shared.js';
 const DAY=864e5,SEND=10;
 class E extends Error{constructor(s,m){super(m);this.status=s;}}
 const json=(o,s=200,h={})=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store',...h}});
@@ -92,7 +92,7 @@ async function api(req,env,url,ctx){
       if(!text||!subj)throw new E(400,'צריך לכתוב נושא והודעה.');await q('UPDATE members SET mtok=lower(hex(randomblob(16))) WHERE fund=? AND mtok IS NULL',id).run();
       const all=(await q('SELECT ukey,email,participant,moff,mtok FROM members WHERE fund=?',id).all()).results,want=new Set((Array.isArray(body.to)?body.to:[]).slice(0,SEND).map(ukey)),to=body.test?all.filter(m=>m.ukey===u.ukey):all.filter(m=>want.has(m.ukey)&&!m.moff);
       const by=['boss','name','fund','fundsite','site','heb','both','own'].includes(body.by)?body.by:d.mails.by,from=senderName(by,myName(d),d.fundName||row.name,txt(body.byText,40).trim()||d.mails.byText),btn={remind:'לעדכון ההפקדה',invite:'כניסה לאתר'}[kind];
-      return json(await post(to.map(m=>{const p=d.participants.find(p=>p.id===m.participant);return{kind:kind==='about'?'about':'note',subj,btn,own:text,to:m.email,fund:id,from,tok:body.test?'':m.mtok,test:body.test?1:0,fundName:d.fundName||row.name,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'',...(d.mails.reply?{replyTo:u.email}:{})};}),id,40));}
+      const k0=monthKey(curLabel()),has=d.history.find(h=>monthKey(h.label)===k0);return json(await post(await Promise.all(to.map(async m=>{const p=d.participants.find(p=>p.id===m.participant);return{kind:kind==='about'?'about':'note',subj,btn,own:text,to:m.email,fund:id,from,tok:body.test?'':m.mtok,test:body.test?1:0,fundName:d.fundName||row.name,who:p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'',...(d.mails.reply?{replyTo:u.email}:{}),...(kind==='remind'&&p&&!p.locked&&!(has?.vals[p.id]>0)&&!has?.locked?await depLink(box,url.origin,m.mtok,k0,usual(d,p.id),id):{})};})),id,40));}
     if(P[2]==='mailoff'&&M==='POST'){await q('UPDATE members SET moff=? WHERE fund=? AND ukey=?',body.off?1:0,id,u.ukey).run();return json({ok:true});}
     if(P[2]==='mailtest'&&M==='POST'){boss();if(!mails)throw new E(404,'לא נמצא.');const day=isoDay(),d=clean(JSON.parse(row.data)),n=(await q("SELECT COUNT(*) n FROM mails WHERE fund=? AND day=? AND id LIKE 'test|%'",id,day).first()).n;if(n>=5)throw new E(400,'נשלחו כבר 5 מיילי ניסיון היום. אפשר שוב מחר.');
       const kind=['remind','mile','goal','engaged','near','thanks'].includes(body.kind)?body.kind:'remind',sum=d.history.reduce((a,h)=>a+Object.values(h.vals).reduce((x,y)=>x+y,0),d.carry);const t=`test|${id}|${Date.now()}`;await q('INSERT INTO mails(id,fund,day,ts,ok,tries) VALUES(?,?,?,?,2,1)',t,id,day,Date.now()).run();
@@ -104,7 +104,7 @@ async function api(req,env,url,ctx){
         if('add'in body){const a=Number(body.add);if(!Number.isFinite(a)||a<=0||a>1e6)throw new E(400,'הסכום לא תקין.');try{d=deposit(d,me.participant,{add:a},curLabel());}catch(e){throw new E(400,e.message);}}
         if('target'in body){const a=Number(body.target);if(!Number.isFinite(a)||a<0||a>1e7)throw new E(400,'הסכום לא תקין.');try{d=raise(d,me.participant,a,me.manager);}catch(e){throw new E(400,e.message);}}
         if('emoji'in body){const p=d.participants.find(x=>x.id===me.participant);if(p)p.emoji=body.emoji;d=clean(d);}
-        if((await save(d,f.version).run()).meta.changes){await again(f.data,d);return pub(d,f.version+1);}}
+        if((await save(d,f.version).run()).meta.changes){await again(f.data,d);if('target'in body&&!me.manager&&+body.target)ctx?.waitUntil(tellRaise(env,box,url.origin,row,d,me.participant).catch(e=>console.error(e)));return pub(d,f.version+1);}}
       throw new E(503,'יש עומס, נסה שוב.');}
     if(P[2]==='members'){boss();
       const list=async()=>json({members:(await q("SELECT m.email,m.manager,m.participant,m.amounts,m.names,m.mail,m.moff,m.total,u.seen,u.name FROM members m LEFT JOIN users u ON u.ukey=m.ukey WHERE m.fund=? ORDER BY m.manager DESC,m.email",id).all()).results});
@@ -120,7 +120,7 @@ async function api(req,env,url,ctx){
   throw new E(404,'לא נמצא.');}
 const SEC={'x-content-type-options':'nosniff','x-frame-options':'DENY','referrer-policy':'same-origin','strict-transport-security':'max-age=31536000','content-security-policy':"default-src 'self';script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';worker-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' data:;font-src 'self' data:;connect-src 'self';frame-ancestors 'none';base-uri 'none';form-action 'self'",'x-robots-tag':'noindex'};
 export default{async fetch(req,env,ctx){const url=new URL(req.url);let r;
-  try{r=url.pathname.startsWith('/api/')?await api(req,env,url,ctx):url.pathname==='/privacy'?new Response(PRIVACY,{headers:{'content-type':'text/html; charset=utf-8'}}):url.pathname.startsWith('/do/')?await doPage(req,env,url,url.pathname.slice(4)):url.pathname.startsWith('/off/')?await offPage(req,env,url.pathname.slice(5)):await env.ASSETS.fetch(req);}
+  try{r=url.pathname.startsWith('/api/')?await api(req,env,url,ctx):url.pathname==='/privacy'?new Response(PRIVACY,{headers:{'content-type':'text/html; charset=utf-8'}}):url.pathname.startsWith('/dep/')?await depPage(req,env,url.pathname.slice(5)):url.pathname.startsWith('/do/')?await doPage(req,env,url,url.pathname.slice(4)):url.pathname.startsWith('/off/')?await offPage(req,env,url.pathname.slice(5)):await env.ASSETS.fetch(req);}
   catch(e){if(!e.status)console.error(e);r=json({error:e.status?e.message:'משהו השתבש, נסה שוב.'},e.status||500);}
   r=new Response(r.body,r);for(const k in SEC)r.headers.set(k,SEC[k]);return r;},
   async scheduled(ev,env){await runMails(env,new Date(ev.scheduledTime));}};

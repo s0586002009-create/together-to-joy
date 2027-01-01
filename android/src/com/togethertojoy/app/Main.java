@@ -7,6 +7,7 @@ import android.content.*;
 import android.net.Uri;
 import android.os.*;
 import android.print.*;
+import android.provider.*;
 import android.util.Base64;
 import android.view.View;
 import android.webkit.*;
@@ -24,7 +25,7 @@ public class Main extends Activity {
   static boolean ours(Uri u) { return u != null && "https".equals(u.getScheme()) && HOST.equals(u.getHost()); }
   static String mime(String n) {
     n = String.valueOf(n).toLowerCase();
-    return n.endsWith(".png") ? "image/png" : n.endsWith(".json") ? "application/json" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream";
+    return n.endsWith(".png") ? "image/png" : n.endsWith(".apk") ? "application/vnd.android.package-archive" : n.endsWith(".json") ? "application/json" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream";
   }
   java.util.concurrent.Executor getMainExecutor0() { return new java.util.concurrent.Executor() { public void execute(Runnable r) { runOnUiThread(r); } }; }
   void answer(String token, String why) { web.evaluateJavascript("window.fromGoogle&&fromGoogle(" + org.json.JSONObject.quote(token) + "," + org.json.JSONObject.quote(why) + ")", null); }
@@ -42,7 +43,7 @@ public class Main extends Activity {
     s.setAllowContentAccess(false);
     s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     String ua = s.getUserAgentString();
-    s.setUserAgentString(ua + " TogetherToJoyApp/3");
+    s.setUserAgentString(ua + " TogetherToJoyApp/4");
     web.addJavascriptInterface(new Bridge(), "TTJ");
     web.setWebViewClient(new Client());
     web.setWebChromeClient(new Chrome());
@@ -113,6 +114,32 @@ public class Main extends Activity {
     pick = null;
   }
 
+  @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) {
+    super.onRequestPermissionsResult(q, p, r);
+    if (q == 2) { if (r.length > 0 && r[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) readContacts(); else contacts("null", "no"); }
+  }
+  void contacts(final String json, final String why) { runOnUiThread(new Runnable() { public void run() { web.evaluateJavascript("window.gotContacts&&gotContacts(" + json + "," + org.json.JSONObject.quote(why) + ")", null); } }); }
+  /** שם, טלפונים ומיילים של כל איש קשר. נמסר רק לדף הפתוח, ולא נשמר. */
+  void readContacts() {
+    new Thread(new Runnable() { public void run() {
+      java.util.LinkedHashMap<Long, org.json.JSONObject> all = new java.util.LinkedHashMap<Long, org.json.JSONObject>();
+      String N = ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE, P = ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE, E = ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE;
+      try (android.database.Cursor c = getContentResolver().query(ContactsContract.Data.CONTENT_URI, new String[]{"contact_id", "mimetype", "data1", "data2", "data3", "display_name"}, "mimetype IN (?,?,?)", new String[]{N, P, E}, "display_name COLLATE LOCALIZED ASC")) {
+        while (c != null && c.moveToNext()) {
+          org.json.JSONObject o = all.get(c.getLong(0));
+          if (o == null) { o = new org.json.JSONObject().put("n", text(c, 5)).put("g", "").put("f", "").put("p", new org.json.JSONArray()).put("e", new org.json.JSONArray()); all.put(c.getLong(0), o); }
+          String t = c.getString(1), v = text(c, 2);
+          if (t.equals(N)) { if (o.getString("g").isEmpty()) o.put("g", text(c, 3)).put("f", text(c, 4)); }
+          else if (!v.isEmpty()) o.getJSONArray(t.equals(P) ? "p" : "e").put(v);
+        }
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (org.json.JSONObject o : all.values()) if (o.getJSONArray("p").length() + o.getJSONArray("e").length() > 0) a.put(o);
+        contacts(a.toString().replace("\u2028", " ").replace("\u2029", " "), "");
+      } catch (Exception e) { contacts("null", "bad"); }
+    } }).start();
+  }
+  static String text(android.database.Cursor c, int i) { String s = c.getString(i); return s == null ? "" : s.trim(); }
+
   /** מה שהאתר קורא לו. זמין רק לדפים של האתר, כי שום אתר אחר לא נפתח כאן. */
   class Bridge {
     @JavascriptInterface public void save(String name, String data) {
@@ -151,6 +178,21 @@ public class Main extends Activity {
           });
         } catch (Throwable e) { answer("", "none " + e); }
       } });
+    }
+    @JavascriptInterface public void contacts() {
+      runOnUiThread(new Runnable() { public void run() {
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED) readContacts();
+        else requestPermissions(new String[]{android.Manifest.permission.READ_CONTACTS}, 2);
+      } });
+    }
+    /** פותח את היומן של הטלפון עם אירוע מלא. שום דבר לא נשמר עד שמאשרים שם. */
+    @JavascriptInterface public void calendar(String title, String day, String note) {
+      try {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        long t = f.parse(day).getTime();
+        startActivity(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra("title", title).putExtra("description", note).putExtra("allDay", true).putExtra("beginTime", t).putExtra("endTime", t + 86400000L));
+      } catch (Exception e) { say("אין בטלפון יומן שאפשר לפתוח"); }
     }
     @JavascriptInterface public void print(final String title, final String html) {
       runOnUiThread(new Runnable() { public void run() {

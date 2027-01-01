@@ -166,6 +166,16 @@ public class Main extends Activity {
       } catch (Exception e) { say("הקובץ לא נשמר"); }
     }
     /** חלון החשבונות של הטלפון עצמו, בלי דפדפן. התשובה חוזרת לאתר, והשרת בודק אותה. */
+    /** עדכון: שומר את הקובץ שירד מהאתר ופותח את מסך ההתקנה של הטלפון. הטלפון עצמו בודק שהחתימה זהה. */
+    @JavascriptInterface public void install(String name, String data) {
+      try {
+        String n = new File(name).getName();
+        FileOutputStream o = new FileOutputStream(new File(Files.dir(Main.this), n));
+        o.write(Base64.decode(data, Base64.DEFAULT)); o.close();
+        Uri u = new Uri.Builder().scheme("content").authority("com.togethertojoy.app.files").appendPath(n).build();
+        startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(u, mime(n)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+      } catch (Exception e) { save(name, data); }
+    }
     @JavascriptInterface public void google(final String client, final String nonce) {
       runOnUiThread(new Runnable() { public void run() {
         try {

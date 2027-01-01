@@ -1,3 +1,8 @@
+import hashlib,re as _r
+# גרסה לכל תמונה, כדי שטלפון או Gmail לא יציגו עותק ישן
+ver=lambda p:hashlib.sha256(open(p,'rb').read()).hexdigest()[:8]
+_m=open('src/mailtext.js').read();_n=_r.sub(r'mail\.jpg(\?v=\w+)?','mail.jpg?v='+ver('public/shots/mail.jpg'),_m)
+if _n!=_m:open('src/mailtext.js','w').write(_n)
 # בונה את האתר: public/ לשרת, dist/index.html להדגמה בקובץ אחד. שם, סמל וצבע: brand.json
 import json,re,base64,shutil,os
 B=json.load(open('brand.json',encoding='utf8'));rd=lambda p:open(p,encoding='utf8').read()
@@ -27,7 +32,7 @@ def shots(t,inline):
         p=f'src/shots/{m[1]}.webp'
         if not os.path.exists(p):return ''
         if inline:return 'data:image/webp;base64,'+base64.b64encode(open(p,'rb').read()).decode()
-        shutil.copy(p,'public/shots/'+m[1]+'.webp');return f'/shots/{m[1]}.webp'
+        shutil.copy(p,'public/shots/'+m[1]+'.webp');return f'/shots/{m[1]}.webp?v={ver(p)}'
     return t.replace('{{SHOT:pc}}','${SHOTS.pc}').replace('{{SHOT:${n}}}','${SHOTS[n]}').replace('/*SHOTS*/','const SHOTS='+json.dumps({n:f(re.match('(.*)',n)) for n in('home','month','stats','anon','pc')})+';')
 def make(inline):
     h='<style id="fontCss">'+font(inline)+'</style><style>'+rd('src/style.css')+rd('src/landing.css')+'</style>'

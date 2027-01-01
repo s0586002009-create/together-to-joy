@@ -3,6 +3,11 @@ import hashlib,re as _r
 ver=lambda p:hashlib.sha256(open(p,'rb').read()).hexdigest()[:8]
 _m=open('src/mailtext.js').read();_n=_r.sub(r'mail\.jpg(\?v=\w+)?','mail.jpg?v='+ver('public/shots/mail.jpg'),_m)
 if _n!=_m:open('src/mailtext.js','w').write(_n)
+# מספר הגרסה של האפליקציה, ישר מקובץ הבנייה שלה
+import os as _o
+_g=open(next(p for p in('/home/claude/ttj-app/build.gradle','android/build.gradle') if _o.path.exists(p))).read();_s=open('src/shared.js').read()
+_n=_r.sub(r"APPV=\d+,APPN='[\d.]+'","APPV=%s,APPN='%s'"%(_r.search(r'versionCode (\d+)',_g)[1],_r.search(r"versionName '([\d.]+)'",_g)[1]),_s)
+if _n!=_s:open('src/shared.js','w').write(_n)
 # בונה את האתר: public/ לשרת, dist/index.html להדגמה בקובץ אחד. שם, סמל וצבע: brand.json
 import json,re,base64,shutil,os
 B=json.load(open('brand.json',encoding='utf8'));rd=lambda p:open(p,encoding='utf8').read()

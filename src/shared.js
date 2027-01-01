@@ -113,3 +113,5 @@ export function autoFill(state,now=new Date()){const iso=isoDay(now),k=monthKey(
         state.changelog.unshift(newLog(`auto-${p.id}-${m}`,Date.parse(d+'T09:00:00Z'),`הוראת קבע: ${p.name} | ${label} | ₪${p.fixedMonthly}`));}
       p.autoLast=m;changed=true;}}
   return changed;}
+// גרסת האפליקציה שבאתר. נלקח לבד מקובץ הבנייה של האפליקציה (build.py)
+export const APPV=5,APPN='1.4';

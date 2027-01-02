@@ -130,3 +130,4 @@ body:has(.party) #toast{visibility:hidden}
 .chips button{border:0}.chips .money{flex-basis:100%}.addb .seg{display:flex}.addb .seg button{flex:1}.addb>.more{margin-top:14px}.addb .lines label{min-height:66px}
 .each{display:block;width:100%;border:0;padding:0;color:inherit;text-align:start;margin-top:18px;background:none}.each p{margin:0}.each .row{width:100%}.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 8px}.nums div{background:var(--soft);border-radius:14px;padding:12px 8px;text-align:center}.nums b{display:block;font:700 22px var(--ser);white-space:nowrap}.nums span{font-size:14px;color:var(--mu)}
 @media(max-width:380px){.bars button:nth-last-child(even) span{visibility:hidden}}.bars{overflow-x:clip}
+#pSave{margin-top:18px}

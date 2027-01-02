@@ -142,6 +142,8 @@ export default{async fetch(req,env,ctx){const url=new URL(req.url);let r;
   try{r=url.pathname.startsWith('/api/')?await api(req,env,url,ctx):url.pathname==='/privacy'?new Response(PRIVACY,{headers:{'content-type':'text/html; charset=utf-8'}}):url.pathname==='/app/TogetherToJoy.apk'&&/TogetherToJoyApp/.test(req.headers.get('user-agent')||'')&&!url.searchParams.has('f')?new Response(null,{status:302,headers:{location:'/'}}):url.pathname.startsWith('/up/')?await upPage(req,env,url,url.pathname.slice(4)):url.pathname.startsWith('/dep/')?await depPage(req,env,url.pathname.slice(5),url.searchParams):url.pathname.startsWith('/do/')?await doPage(req,env,url,url.pathname.slice(4),ctx):url.pathname.startsWith('/off/')?await offPage(req,env,url.pathname.slice(5)):await env.ASSETS.fetch(req);}
   catch(e){if(!e.status)console.error(e);r=json({error:e.status?e.message:'משהו השתבש, נסה שוב.'},e.status||500);}
   r=new Response(r.body,r);for(const k in SEC)r.headers.set(k,SEC[k]);
+  // גופנים וספריות לא משתנים: נשמרים בטלפון, ולא נבדקים מחדש בכל כניסה
+  if(url.pathname.startsWith('/fonts/')&&r.status===200)r.headers.set('cache-control','public, max-age=31536000, immutable');
   // תמיד הגרסה האחרונה: בלי עותק שמור, ועם מספר הגרסה בשם הקובץ
   if(url.pathname==='/app/TogetherToJoy.apk'){r.headers.set('cache-control','no-store');if(!/html/.test(r.headers.get('content-type')||''))r.headers.set('content-disposition',`attachment; filename="TogetherToJoy-${APPN}.apk"`);}
   return r;},

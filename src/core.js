@@ -1,7 +1,7 @@
 // ═══ כלים, סנכרון עם השרת והדגמה ═══
 let state=clean({}),currentPerm='member',personalInfo={};
 const $=id=>document.getElementById(id);
-const LS={get(k){try{return localStorage.getItem('ttj_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('ttj_'+k,v)}catch(e){}}};
+const LS={get(k){try{return localStorage.getItem('ttj_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('ttj_'+k,v)}catch(e){}},del(k){try{localStorage.removeItem('ttj_'+k)}catch(e){}}};
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const libs={};
 function lib(n){if(window.XLSX&&n==='xlsx')return Promise.resolve();return libs[n]||=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/lib/'+n+'.js';s.onload=ok;s.onerror=()=>{delete libs[n];s.remove();no(Error('lib'))};document.head.append(s)});}
@@ -15,7 +15,7 @@ async function api(method,path,body){
   let r;try{r=await fetch('/api/'+path,{method,headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});}catch(e){const x=Error('אין חיבור לאינטרנט.');x.offline=true;throw x;}
   const j=await r.json().catch(()=>({}));if(r.status===409){const e=Error('conflict');e.conflict=j;throw e;}
   if(!r.ok){const e=Error(j.error||'משהו השתבש, נסה שוב.');e.status=r.status;throw e;}return j;}
-const fail=e=>{if(e.status===401&&!session.demo){location.reload();return;}showToast('❌ '+e.message);};
+const fail=e=>{if(e.status===401&&!session.demo){LS.del('snap');location.reload();return;}showToast('❌ '+e.message);};
 // מיזוג: מה שאני שיניתי נשאר, ומה שאחרים שינו בינתיים נכנס
 function merge(b,m,t){if(eq(m,b))return t;if(eq(t,b)||eq(m,t))return m;
   if(Array.isArray(m)&&Array.isArray(t)&&Array.isArray(b)){const g=(a,i)=>a.find(x=>x.id===i),out=[];for(const x of m){const bx=g(b,x.id),tx=g(t,x.id);if(tx)out.push(merge(bx||{},x,tx));else if(!bx||!eq(bx,x))out.push(x);}for(const x of t)if(!g(m,x.id)&&!g(b,x.id))out.push(x);return out;}
@@ -27,7 +27,7 @@ function saveToStorage(){if(!fund||preview||currentPerm!=='admin')return;if(eq(s
 let savedT;function savedSoon(){clearTimeout(savedT);savedT=setTimeout(()=>{if(fund&&eq(clean(state),base)){status('הכול נשמר ✓','ok');savedT=setTimeout(()=>status(''),1800);}},2200);}
 async function push(){
   if(saving||!fund||preview)return;const sent=clean(state);if(eq(sent,base)){status('');return;}saving=true;let again=0;
-  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';cheerOn(r.cheer);if(!again)savedSoon();}
+  try{const r=await api('PUT','fund/'+fund.id,{data:sent,version:fund.version});fund.version=r.version;base=sent;fund.sig='';cheerOn(r.cheer);snap();if(!again)savedSoon();}
   catch(e){if(e.conflict){adopt(e.conflict.data,e.conflict.version);again=50;}else if(e.offline){status('אין חיבור, ננסה שוב','bad');again=5000;}else{status('לא נשמר','bad');fail(e);}}
   saving=false;if(again)setTimeout(push,again);else if(!eq(clean(state),base))saveToStorage();}
 function adopt(data,version){const old=base;state=clean(merge(old,clean(state),data));base=data;fund.version=version;refreshAll();}
@@ -36,7 +36,10 @@ async function pull(){if(!fund||preview||saving||saveT&&!eq(clean(state),base)||
 // החגיגה כשמגיעים ליעד: השרת זוכר לכל אדם אם כבר ראה
 let cheered='';
 function cheerOn(v){if(!v)cheered='';fund.cheer=!!v;party();}
-function setFund(r){if(!r.cheer)cheered='';fund={...fund,version:r.version,me:r.me,sig:r.sig,cheer:!!r.cheer};base=clean(r.data);state=clean(r.data);currentPerm=r.me.manager?'admin':'member';}
+function setFund(r){if(!r.cheer)cheered='';fund={...fund,version:r.version,me:r.me,sig:r.sig,cheer:!!r.cheer};base=clean(r.data);state=clean(r.data);currentPerm=r.me.manager?'admin':'member';snap();}
+// המצב האחרון נשמר במכשיר עד היציאה, כדי שהכניסה הבאה תיפתח מיד. אחרי 60 יום בלי כניסה לא משתמשים בו
+function snap(){if(session.demo||preview||!fund?.id||!session.email)return;LS.set('snap',JSON.stringify({t:Date.now(),me:session,id:fund.id,r:{version:fund.version,me:fund.me,sig:fund.cheer?'':fund.sig,data:base}}));}
+function lastSnap(){try{const s=JSON.parse(LS.get('snap')||'');if(s.me.email&&s.id&&s.r.data&&s.r.me&&Date.now()-s.t<60*864e5)return s;}catch(e){}LS.del('snap');return null;}
 
 const G='<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.07H2.18a11 11 0 0 0 0 9.86l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A11 11 0 0 0 2.18 7.07l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38z"/></svg>';
 // בתוך האפליקציה לאנדרואיד: כניסה עם קוד למייל, והקבצים עוברים דרכה

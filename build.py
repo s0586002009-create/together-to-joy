@@ -12,6 +12,7 @@ if _n!=_s:open('src/shared.js','w').write(_n)
 import json,re,base64,shutil,os
 B=json.load(open('brand.json',encoding='utf8'));rd=lambda p:open(p,encoding='utf8').read()
 def br(t):
+    t=t.replace('{{LOGOW}}',B['logo'].replace('LINE','#fdf6ec').replace('DOT',B['dot']).replace('<path','<path pathLength="100"'))
     for k in('NAME','TAGLINE','COLOR','DOT','LOGO'):t=t.replace('{{%s}}'%k,B[k.lower()])
     return t
 def font(inline):
@@ -51,5 +52,5 @@ for a in(T+'/dist/worker.min.js',T+'-core/tesseract-core-simd-lstm.wasm.js','nod
 for p,i in(('public/index.html',False),('dist/index.html',True)):open(p,'w',encoding='utf8').write(make(i))
 open('public/icon.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="{B["color"]}"/><g transform="translate(11.2 13.6) scale(1.3)">'+B['logo'].replace('LINE','#fdf6ec').replace('DOT',B['dot'])+'</g></svg>')
 json.dump({'name':B['name'],'short_name':B['name'],'description':B['tagline'],'lang':'he','dir':'rtl','start_url':'/','display':'standalone','background_color':B['color'],'theme_color':B['color'],'icons':[{'src':'/icon.svg','sizes':'any','type':'image/svg+xml','purpose':'any'}]+[{'src':f'/icon-{n}.png','sizes':f'{n}x{n}','type':'image/png','purpose':'any'} for n in(192,512)]},open('public/manifest.webmanifest','w',encoding='utf8'),ensure_ascii=False)
-open('public/sw.js','w').write("addEventListener('install',()=>skipWaiting());addEventListener('activate',e=>e.waitUntil(clients.claim()));addEventListener('fetch',()=>{});\n")
+open('public/sw.js','w').write("addEventListener('install',()=>skipWaiting());addEventListener('activate',e=>e.waitUntil(clients.claim()));addEventListener('fetch',e=>{const q=e.request,u=new URL(q.url);if(q.mode!=='navigate'||u.pathname!=='/'||u.search||u.origin!==location.origin)return;e.respondWith((async()=>{const c=await caches.open('page'),net=fetch(q).then(r=>{if(r.ok&&/html/.test(r.headers.get('content-type')||''))e.waitUntil(c.put('/',r.clone()));return r;});net.catch(()=>{});const old=await c.match('/');if(!old)return net;const slow=q.cache==='reload'||q.cache==='no-cache'?6000:900;return Promise.race([net.catch(()=>old),new Promise(k=>setTimeout(()=>k(old),slow))]);})());});\n")
 print('icons',have);print({f:os.path.getsize(f)//1024 for f in('public/index.html','dist/index.html')},re.findall(r'\{\{[A-Z]+\}\}',make(False)))

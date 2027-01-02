@@ -12,7 +12,7 @@ function usersExtra(){if(!users)return '';const lone=users.map((u,i)=>known(u)?'
 const secP=(k,title,sub,body)=>`<details class="per" data-s="${k}" ${openS.has(k)?'open':''} ontoggle="openS[this.open?'add':'delete']('${k}')"><summary><span><b>${title}</b><span class="mu sm" id="sb-${k}">${sub}</span></span>${DOWN}</summary><div ${k==='sees'?'id="pp-sees"':''}>${body}</div></details>`;
 function pPerson(){const i=state.participants.findIndex(p=>p.id===arg),p=state.participants[i];if(!p)return `<p class="mu">הזוג הזה כבר לא בקופה.</p><button class="link" onclick="go('people')">לכל הזוגות</button>`;
   const nx=state.participants[i+1],pv=state.participants[i-1],M=state.mails,wait='<p class="mu">טוען…</p>';
-  return `<p class="mu">${nis(totalOf(p))}${p.target?' מתוך '+nis(p.target):''}</p><div class="flx" style="margin:6px 0 14px"><button class="btn soft" onclick="writeTo('${p.id}')">${I('mail')}שליחת הודעה</button><span id="pvAs"></span></div>
+  return `<p class="mu">${nis(totalOf(p))}${p.target?' מתוך '+nis(p.target):''}</p><div class="flx" style="margin:6px 0 14px"><button class="btn soft" onclick="writeTo('${p.id}')">${I('mail')}שליחת הודעה</button><span id="pvAs">${asBtn}</span></div>
   ${secP('info','פרטים',rawName(p),`<div class="in3">${[['husbandName','שם הבעל'],['wifeName','שם האישה'],['familyName','משפחה']].map(([k,t])=>fld(t,txi(k+i,p[k],`setP('${p.id}','${k}',this.value,this)`,'maxlength="40"'))).join('')}</div>${halfP(p,i,'h')}${halfP(p,i,'w')}<div id="pm-inv"></div><button class="btn w" id="pSave" onclick="savePair()">שמירה</button>`)}
   ${secP('sees','הרשאות: מה הם רואים','',wait)}
   ${secP('money','הפקדה ויעד',[p.fixedMonthly?`${onAuto(p)?'הוראת קבע ':''}${nis(p.fixedMonthly)} בחודש`:'',p.target?'יעד '+nis(p.target):''].filter(Boolean).join(', ')||'עוד לא נקבע',`<div class="in2">${fld('היעד שלהם',mni('tg'+i,p.target,`setP('${p.id}','target',this.value)`))}${fld('סכום קבוע בחודש',mni('fx'+i,p.fixedMonthly,`setP('${p.id}','fixedMonthly',this.value)`))}</div>
@@ -33,6 +33,9 @@ function swapTel(id){change(`${rawName(pById(id))} | טלפון`,()=>{const q=pB
 // של מי הכתובת: של הבעל או של האישה. הכניסה וההרשאות לא משתנות
 function setWho(id,L,w){const p=pById(id);if(!p)return;if(L.some(e=>p.wm.includes(e)!==(w==='w')))change(`${rawName(p)} | כתובת מייל של ${w==='w'?'האישה':'הבעל'}`,()=>{const q=pById(id);q.wm=q.wm.filter(e=>!L.includes(e)).concat(w==='w'?L:[]);},false);drawUsers();}
 const GETS={remind:'תזכורת',mile:'נקודות ציון',goal:'יעד',engaged:'מזל טוב',near:'לפני החתונה',thanks:'תודה'};
+// גם לזוג שעוד אין לו כתובת: לפי ההרשאות שנקבעו לו
+const asBtn=`<button class="btn soft" onclick="asThem()">${I('eye')}לראות את האתר כמוהם</button>`;
+function asThem(){const p=pById(arg),v=users&&ofP(p.id).find(u=>!u.manager);previewAs(v||{...lvl(p.see||'own'),email:'',participant:p.id});}
 function setMute(id,v){change(`${rawName(pById(id))} | מיילים: ${!v?'פועלים':v==='x'?'מושהים':'מושהים עד '+gregD(v)}`,()=>{pById(id).mute=v;});}
 function setSkip(id,k,off){change(`${rawName(pById(id))} | ${MSET[k]}: ${off?'לא לשלוח':'לשלוח'}`,()=>{const p=pById(id);p.skip=p.skip.filter(x=>x!==k).concat(off?[k]:[]);});}
 function writeTo(id){const L=users?ofP(id):[],p=pById(id),h=state.history.find(x=>x.label===curLabel());if(users&&!L.length){openS.add('info');render();showToast('קודם מוסיפים כתובת מייל');return;}go('mail',(L.length&&L.every(u=>!u.seen)?'invite':!(h?.vals[id]>0)&&!toCome(p)?'remind':session.mails?'free':'update')+'~'+id);}
@@ -41,7 +44,7 @@ function drawPerson(){const p=pById(arg);if(!p||!$('pm-h'))return;const L=ofP(p.
   $('pm-inv').innerHTML=`<p class="mu sm">המייל הוא גם הכניסה לאתר: כל כתובת נכנסת לבד, עם ההרשאות של הזוג.</p>${session.mails?`<fieldset class="inv"><legend class="mu sm">כשמוסיפים כתובת</legend><label class="chk"><input type="radio" name="inv" value="1" ${LS.get('inv')==='0'?'':'checked'} onchange="LS.set('inv','1')"> לשלוח מייל הזמנה</label><label class="chk"><input type="radio" name="inv" value="0" ${LS.get('inv')==='0'?'checked':''} onchange="LS.set('inv','0')"> להוסיף בלי לשלוח כלום</label><button type="button" class="link" onclick="showInvite('${p.id}')">איך ההזמנה תיראה</button></fieldset>`:''}`;
   const pv=v||{...lvl(p.see||'own'),participant:p.id};$('sb-sees').textContent=v||!L.length?LEVEL[levelOf(pv)]:LEVEL.boss;
   $('pp-sees').innerHTML=v||!L.length?sees(p,pv):'<p class="mu">מנהל רואה ומשנה הכול.</p>';
-  $('pvAs').innerHTML=v?`<button class="link ic" onclick="previewAs(${users.indexOf(v)})">${I('eye')}לראות את האתר כמוהם</button>`:'';}
+  $('pvAs').innerHTML=v||!L.length?asBtn:'';}
 function drawUsers(){if(page==='person')drawPerson();if(page==='people'&&$('ub')){$('ub').innerHTML=peopleHtml();$('ux').innerHTML=usersExtra();}}
 // Enter עובר לתיבה הבאה, בכל מסך שיש בו כמה תיבות. בתיבה האחרונה סוגר את המקלדת
 addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||t.tagName!=='INPUT'||/^(checkbox|radio|file|range|submit)$/.test(t.type)||!$('app').contains(t))return;const f=t.form;if(f&&f.id!=='mForm')return;

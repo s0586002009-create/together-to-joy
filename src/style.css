@@ -132,3 +132,6 @@ body:has(.party) #toast{visibility:hidden}
 @media(max-width:380px){.bars button:nth-last-child(even) span{visibility:hidden}}.bars{overflow-x:clip}
 #pSave{margin-top:18px}
 .sw{background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:10px}.sw b,.sw .mu{display:block}.dimd{opacity:.5}
+.lines .ic>span>.sm{display:block}#pvAs,#pvAs .btn{max-width:100%}.btn{min-width:0;text-align:center}.btn .i{flex:none}@media(max-width:620px){.btn{padding-inline:12px}.two,.in2b{display:flex;flex-wrap:wrap}.two>.btn{flex:1 1 auto}}
+#pvAs{display:block;margin-top:8px}.lines>button,.lines>button span{white-space:normal;overflow-wrap:anywhere;min-width:0}@media(max-width:380px){.in2g:not(.two2){grid-template-columns:1fr}}
+.lines>div>span>.mu.sm{display:block}.lines button *{white-space:normal}

@@ -1,7 +1,7 @@
 // ═══ מיילים אוטומטיים: מה צריך לצאת היום, איך המייל נראה, ושליחה דרך תיבת האתר ═══
 import {tplOf,fillT} from './texts.js';
 import {mailOf,tCtx,senderName,depBits,mEsc as esc} from './mailtext.js';
-import {clean,monthKey,curLabel,isoDay,autoFill,reached,usual,deposit,monthLabel,ordersDue,ordersOf,confirmOrders,weekD,showD} from './shared.js';
+import {quiet,clean,monthKey,curLabel,isoDay,autoFill,reached,usual,deposit,monthLabel,ordersDue,ordersOf,confirmOrders,weekD,showD} from './shared.js';
 export const DAILY=90;
 const DAY=864e5,BATCH=10;
 // חיבור התיבה נשמר בטבלה site. 0 לא מחובר, 1 רק המנהל הכללי רואה ובודק, 2 פעיל לכולם
@@ -27,7 +27,7 @@ export function mileOf(s,lab){const M=s.mails,G=s.goal,sum=s.history.reduce((a,h
 // fund: {id,creator,updated,state}, members: שורות מהטבלה. מחזיר את מה שצריך לצאת היום, כל אחד עם מזהה שלא חוזר
 export function dueMails(fund,members,now=new Date()){
   const s=clean(fund.state),M=s.mails,out=[],today=isoDay(now);if(!M.on)return out;autoFill(s,now);
-  const get=members.filter(m=>m.mail&&!m.moff),lab=curLabel(now),k=monthKey(lab),h=s.history.find(x=>monthKey(x.label)===k),name=m=>{const p=s.participants.find(p=>p.id===m.participant);return p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'';};
+  const get=members.filter(m=>m.mail&&!m.moff&&!quiet(s.participants.find(p=>p.id===m.participant),today)),lab=curLabel(now),k=monthKey(lab),h=s.history.find(x=>monthKey(x.label)===k),name=m=>{const p=s.participants.find(p=>p.id===m.participant);return p?[p.husbandName,p.wifeName].filter(Boolean).join(' ו')||p.name:'';};
   const bosses=members.filter(m=>m.manager),boss=bosses.find(m=>m.email===M.boss)||bosses.find(m=>m.ukey===fund.creator)||bosses[0];
   const bp=boss&&s.participants.find(p=>p.id===boss.participant),from=boss?[bp?.husbandName,bp?.familyName].filter(Boolean).join(' ')||bp?.name||boss.name||'':'';
   const from1=senderName(M.by,from,s.fundName,M.byText),add=(kind,m,id,o)=>s.participants.find(p=>p.id===m.participant)?.skip.includes(kind)||out.push({id:[fund.id,m.ukey,id].join('|'),kind,tone:M.tone,to:m.email,ukey:m.ukey,fund:fund.id,tok:m.mtok,who:name(m),fundName:s.fundName,ev:s.wedding.active&&s.wedding.name||'',own:M.own[kind],...(boss&&boss.ukey!==m.ukey&&kind!=='task'&&kind!=='order'?{...(M.reply?{replyTo:boss.email}:{}),from:from1}:{}),...o});

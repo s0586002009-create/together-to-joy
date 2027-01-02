@@ -113,7 +113,7 @@ with sync_playwright() as p:
         # users + preview
         E("go('person','d3')");W();g.click('text=לראות את האתר');W();E("go('months')");t=g.inner_text('table');ok('כהן' not in t and 'לוי' in t,'preview anon');E("go('settings')");ok('הרשאות' not in g.inner_text('main') and 'חתונות קודמות' in g.inner_text('main'),'member settings');g.click('#previewBar button');W();ok(E("currentPerm")=='admin' and E("state.participants.length")==4,'end preview')
         g.go_back();W();ok(E("page")!='users','back button')
-        E("add.w='all';add.open=true;go('sim')");W();g.fill('#simx','3000');ok(E("nis((state.participants.length*100+3000)*add.n)") in g.inner_text('#addOut'),'sim '+g.inner_text('#addOut')[:60]);g.click('#addOut .btn');yes('עדכון');ok(E('state.goal')!=60000,'sim goal');E("setF('goal',60000)")
+        E("add.w='all';add.open=true;go('sim')");W();g.fill('#simx','3000');ok(E("((state.participants.length*add.v+3000)*add.n).toLocaleString()") in g.inner_text('#addOut'),'sim '+g.inner_text('#addOut')[:60]);g.click('#addOut .btn');yes('עדכון');ok(E('state.goal')!=60000,'sim goal');E("setF('goal',60000)")
         for fn,k in(('printCard()','card'),('exportPDF()','pdf')):
             E(fn);W(400);g.screenshot(path=f'test/{name}_{k}.png')
             if not mob:r=b.new_page();r.set_content(E("document.querySelector('#printBox iframe').srcdoc"));r.wait_for_timeout(200);r.pdf(path=f'test/{k}.pdf',prefer_css_page_size=True,print_background=True,format='A4')
